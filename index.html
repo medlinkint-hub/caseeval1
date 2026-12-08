@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="version" content="1780740000">
+<meta name="version" content="1780750000">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
@@ -11,10 +11,10 @@
 <title>HealthWatch — TPA Claims</title>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500&family=DM+Mono&display=swap" rel="stylesheet">
 <!-- Document processing -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" integrity="sha512-wuWo/cLB9W5BsZeyTYLuiTwr+FDlvjQC7C6atr+To7Jk92XHWI7WsImJZiruw7C9bnc8Zg7N0ncQI2Q/B4PQYw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha512-CQBWl4fJHWbryGE+Pc7UAxWMUMNMWzWxF4SQo9CgkJIN1kx6djDQZjh3Y8SZ1d+6I+1zze6Z7kHXO7q3UyZAWw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;font-family:'DM Sans',sans-serif;font-size:14px}
@@ -8140,8 +8140,6 @@ function renderSet() {
     : '<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span><span style="font-size:16px">⚠️</span> <strong>Not synced between browsers</strong> — cases only stored locally in this browser</span><div style="display:flex;gap:6px;flex-shrink:0"><button class=\"tbtn\" onclick=\"exportAllCases()\" style=\"background:#1a2a72;color:#fff;padding:4px 10px\">📥 Export</button><button class=\"tbtn\" onclick=\"importCases()\" style=\"background:#16a34a;color:#fff;padding:4px 10px\">📤 Import</button></div></div>';
   let totalBytes=0,usedMB='?',usedPct=0,barColor='var(--gr)';
   try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)totalBytes+=((localStorage.getItem(k)||'').length*2);}usedMB=(totalBytes/1024/1024).toFixed(1);usedPct=Math.min(100,Math.round(totalBytes/(5*1024*1024)*100));barColor=usedPct>80?'var(--red)':usedPct>60?'var(--am)':'var(--gr)';}catch(e){}
-  var gToken=(localStorage.getItem('mp_gist_token')||'').trim();
-  var gId=(localStorage.getItem('mp_gist_id')||'').trim();
   let html='';
   html += syncBanner;
   if(usedPct>=80){html+='<div style="background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;padding:14px 18px;border-radius:10px;margin-bottom:16px;display:flex;align-items:center;gap:12px"><svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.5;flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/></svg><div><b>Storage '+usedPct+'% full</b><br><small>Click Free Up Space, then use “Clean Up Old Cases” below to delete finished cases in bulk</small></div><button type="button" onclick="aggressiveCleanup1()" style="margin-left:auto;padding:8px 14px;background:#fff;color:#dc2626;border:none;border-radius:6px;font-weight:800;font-size:12px;cursor:pointer;flex-shrink:0">Free Up Space</button></div>';}
@@ -8186,11 +8184,6 @@ function renderSet() {
   }
   html += '</div>';
   html+='<div id="policy_lib_placeholder"><div class="card"><div class="ct">Policy Library</div><div style="padding:10px;color:var(--tx3)">Loading...</div></div></div>';
-  html+='<div class="card"><div class="ct">Team Sync &mdash; GitHub Gist</div>';
-  html+='<div class="ib" style="margin-bottom:12px"><p>Share cases with your team. Get token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=CaseEval" target="_blank" style="color:var(--navy);font-weight:600">github.com/settings/tokens</a> &rarr; check <b>gist</b> scope.</p></div>';
-  html+='<div class="g2" style="margin-bottom:12px"><div class="fg"><label>GitHub Token</label><input type="password" id="gist_token" value="'+esc(gToken)+'" placeholder="ghp_xxxxxxxxxxxx"></div><div class="fg"><label>Gist ID</label><input id="gist_id" value="'+esc(gId)+'" placeholder="Leave blank to create new"></div></div>';
-  html+='<div class="brow"><button class="btn bp" type="button" id="btn_save_gist">Save &amp; Connect</button><button class="btn bs" type="button" id="btn_pull_gist">Pull Now</button><button class="btn bs" type="button" id="btn_push_gist">Push Now</button></div>';
-  html+='<div id="gist_status" style="margin-top:10px;font-size:12px;color:var(--tx3)">'+(gToken&&gId?'Configured':'')+'</div></div>';
   html+='<div class="card"><div class="ct">Storage</div>';
   // Storage info
   html+='<div id="stor_info" style="font-size:12px;color:var(--tx2);margin-bottom:8px">Calculating...</div>';
@@ -8377,15 +8370,10 @@ function renderSet() {
   if(btnFBPurge) btnFBPurge.onclick = function(){ if(!FB_READY){toast('Connect first');return;} purgeFirebaseGhosts(); };
   if(typeof FB_READY !== 'undefined' && FB_READY) setFBStatus('ok','Connected — live sync active');
   else if(getFBConfig()&&getFBConfig().projectId) setFBStatus('off','Config saved — click Connect to activate');
-    var bSG=document.getElementById('btn_save_gist');
-  if(bSG)bSG.onclick=saveGistSettings1;
-  var bP=document.getElementById('btn_pull_gist');if(bP)bP.onclick=function(){if(typeof pullFromGist1==='function')pullFromGist1(false);};
-  var bPu=document.getElementById('btn_push_gist');if(bPu)bPu.onclick=function(){if(typeof pushToGist1==='function')pushToGist1(false);};
 }
 function cleanStorage1(){freeStorage();renderSet();toast('Storage cleaned');}
 function aggressiveCleanup1(){var keys=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k)keys.push(k);}var freed=0;keys.forEach(function(k){if(k.startsWith('fd_')||k.startsWith('fdtmp_')||k.startsWith('invs_')){localStorage.removeItem(k);freed++;}});toast('Freed '+freed+' items');renderSet();}
 function saveLang1(v){try{localStorage.setItem('mp_eval_lang',v);toast('✓ Γλώσσα αποθηκεύτηκε');}catch(e){toast('Storage full — language preference not saved');}}
-async function saveGistSettings1(){var tok=((document.getElementById('gist_token')||{}).value||'').trim();var gid=((document.getElementById('gist_id')||{}).value||'').trim();try{localStorage.setItem('mp_gist_token',tok);localStorage.setItem('mp_gist_id',gid);}catch(e){toast('Storage full — Gist settings not saved');return;}var st=document.getElementById('gist_status');if(!tok){toast('Enter your GitHub token');return;}if(!gid){if(st)st.textContent='Creating...';if(typeof createGist1==='function')await createGist1();if(typeof startAutoSync1==='function')startAutoSync1();}else{if(st)st.textContent='Testing...';if(typeof pullFromGist1==='function'){var ok=await pullFromGist1(false);if(ok){if(st)st.innerHTML='Connected! Share Gist ID <b>'+gid+'</b> with your team';if(typeof startAutoSync1==='function')startAutoSync1();}}}}
 
 const cntW = t => (t||'').trim().split(/\s+/).filter(Boolean).length;
 
@@ -8932,11 +8920,6 @@ function bulkDeleteCases(ids) {
     } catch(e2) { console.warn('[bulkDeleteCases] Could not persist deletion to localStorage:', e2); }
   }
 
-  // Push to Gist immediately — bypass the debounce so the next pull cannot re-add
-  if(typeof pushToGist1==='function' && typeof gistReady1==='function' && gistReady1()) {
-    if(typeof save._pt1 !== 'undefined') clearTimeout(save._pt1);
-    pushToGist1(true);
-  }
 
   deleted.forEach(function(c){
     deleteCaseFromFirestore(c.id);
@@ -9100,7 +9083,7 @@ function idbGetFileByName(caseId, filename) {
 
 // ── Deleted-case registry — prevents sync paths from re-adding deleted cases ──
 // Stored in localStorage as [{id, deletedAt}]. Pruned after a year.
-// Also shared via Gist so teammates receive deletions across sessions.
+// Also shared via Firestore so teammates receive deletions across sessions.
 function getDeletedIds() {
   try { return JSON.parse(localStorage.getItem('mp_deleted_ids')||'[]'); } catch(e) { return []; }
 }
@@ -9113,7 +9096,7 @@ function addDeletedId(id) {
     }
     // Prune after a year. This used to be 30 days, after which a stale copy
     // on another device could come back; Firestore tombstones now cover
-    // that, but Gist-only setups still rely on this list.
+    // that, so this list is a second safeguard.
     var cutoff = Date.now() - 365*24*60*60*1000;
     ids = ids.filter(function(x){ return new Date(x.deletedAt||0).getTime() > cutoff; });
     localStorage.setItem('mp_deleted_ids', JSON.stringify(ids));
@@ -9406,7 +9389,7 @@ function buildAmountString(caseObj) {
 // ══════════════════════════════════════════════════════════════
 
 // ── App version — update on every significant deployment ──
-var APP_BUILD = 1780740000; // epoch-style build number (matches <meta name="version">)
+var APP_BUILD = 1780750000; // epoch-style build number (matches <meta name="version">)
 
 var FB_APP = null;
 var FB_DB = null;
@@ -9842,7 +9825,6 @@ function doFbPurgeDelete() {
   if(typeof CURRENT_PAGE !== 'undefined' && (CURRENT_PAGE === 'cases' || CURRENT_PAGE === 'dash')) {
     if(typeof renderCasesWithSearch==='function') try { renderCasesWithSearch(); } catch(e){}
   }
-  if(typeof pushToGist1==='function' && typeof gistReady1==='function' && gistReady1()) pushToGist1(true);
   setTimeout(function(){ toast('✅ Deleted ' + count + ' case(s) permanently'); }, 1200);
 }
 
@@ -11320,10 +11302,6 @@ initStorage();
 // autoInitFirebase() once access has actually been granted.
 updBadges();
 renderDash();
-// Auto-start Gist sync if the user already has credentials stored on this device
-setTimeout(function(){
-  if(typeof gistReady1==='function' && gistReady1() && typeof startAutoSync1==='function') startAutoSync1();
-}, 3000);
 setTimeout(function(){
   var key=getKey();
   if(!key) toast('Welcome to CaseEval 1! Add your API key in Settings.',5000);
@@ -11336,7 +11314,7 @@ setTimeout(function(){
 
 
 // ══════════════════════════════════════════════
-// POLICY LIBRARY + GIST SYNC — CaseEval 1
+// POLICY LIBRARY — CaseEval 1
 // Namespace: mp_  (matches CaseEval 1 localStorage keys)
 // ══════════════════════════════════════════════
 
@@ -11661,123 +11639,19 @@ async function processPolicyFile1(file) {
   reader.readAsDataURL(file);
 }
 
-// ── GIST SYNC ─────────────────────────────────
-var GIST1_TOKEN='', GIST1_ID='', GIST1_FILE='caseeval1_data.json';
-var GIST1_INTERVAL=null, GIST1_LAST_SYNC=null, GIST1_SYNCING=false;
-
-function getGistConfig1(){
-  GIST1_TOKEN=(localStorage.getItem('mp_gist_token')||'').trim();
-  GIST1_ID=(localStorage.getItem('mp_gist_id')||'').trim();
-  return GIST1_TOKEN&&GIST1_ID;
-}
-function gistReady1(){ return getGistConfig1(); }
-
-async function pushToGist1(silent){
-  if(!gistReady1()||GIST1_SYNCING)return false;
-  GIST1_SYNCING=true;
-  try{
-    // Pull and merge first: the PATCH below replaces the whole file, so
-    // pushing without this overwrote teammates' changes made since our
-    // last pull. Uses the raw save (no auto-push) to avoid a push loop.
-    try{
-      var pr=await fetch('https://api.github.com/gists/'+GIST1_ID,{headers:{'Authorization':'token '+GIST1_TOKEN}});
-      if(pr.ok){
-        var pd=await pr.json(); var pf=pd.files&&pd.files[GIST1_FILE];
-        if(pf&&pf.content&&!pf.truncated){
-          var pp=JSON.parse(pf.content);
-          if(pp&&Array.isArray(pp.cases)){
-            if(pp.deletedIds) mergeRemoteDeletedIds(pp.deletedIds);
-            CASES=_mergeGistCases(pp.cases,new Set(getDeletedIds().map(function(x){return x.id;})));
-            (typeof _origSave1==='function'?_origSave1:save)();
-            if(typeof updBadges==='function') updBadges();
-          }
-        }
-      }
-    }catch(_pullErr){ console.warn('[Gist] pre-push merge skipped:', _pullErr.message); }
-    var payload={description:'CaseEval 1 — Team Data',files:{}};
-    payload.files[GIST1_FILE]={content:JSON.stringify({version:1,updated:new Date().toISOString(),cases:CASES,policies:getPolicies1(),deletedIds:getDeletedIds()},null,2)};
-    var resp=await fetch('https://api.github.com/gists/'+GIST1_ID,{method:'PATCH',headers:{'Authorization':'token '+GIST1_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!resp.ok)throw new Error('GitHub '+resp.status);
-    GIST1_LAST_SYNC=new Date();
-    if(!silent)toast('Synced!');
-    GIST1_SYNCING=false;return true;
-  }catch(e){if(!silent)toast('Sync error: '+e.message);GIST1_SYNCING=false;return false;}
-}
-
-// Merge the Gist's cases into ours. Per case the newer side wins by
-// updatedAt — the field updC() actually stamps. This compared `updated`,
-// which nothing ever sets, so both sides fell back to `created`, tied, and
-// the remote copy always won: any pull before a successful push undid local
-// edits.
-function _mergeGistCases(remote, delSet) {
-  var localById = {}; CASES.forEach(function(c){ localById[c.id] = c; });
-  var merged = [], remoteIds = new Set();
-  remote.forEach(function(rc){
-    if(!rc || delSet.has(rc.id)) return;
-    remoteIds.add(rc.id);
-    var local = localById[rc.id];
-    if(!local) { merged.push(rc); return; }
-    var rt = new Date(rc.updatedAt || rc.updated || rc.created || 0).getTime();
-    var lt = new Date(local.updatedAt || local.updated || local.created || 0).getTime();
-    merged.push(rt > lt ? _mergeRemoteCase(local, rc) : local);
-  });
-  CASES.forEach(function(c){ if(!remoteIds.has(c.id) && !delSet.has(c.id)) merged.push(c); });
-  return merged;
-}
-
-async function pullFromGist1(silent){
-  if(!gistReady1())return false;
-  try{
-    var resp=await fetch('https://api.github.com/gists/'+GIST1_ID,{headers:{'Authorization':'token '+GIST1_TOKEN}});
-    if(!resp.ok)throw new Error('GitHub '+resp.status);
-    var data=await resp.json();
-    var file=data.files&&data.files[GIST1_FILE];
-    if(!file||!file.content)throw new Error('File not found in Gist');
-    var parsed=JSON.parse(file.content);
-    if(!parsed.cases)throw new Error('Invalid format');
-    var remote=parsed.cases||[];
-    var localById={};CASES.forEach(function(c){localById[c.id]=c;});
-    var merged=[],remoteIds=new Set();
-    // Apply remote deletions first so no deleted case enters the merge
-    if(parsed.deletedIds) mergeRemoteDeletedIds(parsed.deletedIds);
-    var _gistDelSet = new Set(getDeletedIds().map(function(x){return x.id;}));
-
-    CASES=_mergeGistCases(remote,_gistDelSet);
-    cleanDeletedFromCases();save();updBadges();
-    if(parsed.policies&&parsed.policies.length) try { localStorage.setItem('mp_policies',JSON.stringify(parsed.policies)); } catch(e) { console.warn('[pullFromGist] policies not saved to localStorage:', e.message); }
-    GIST1_LAST_SYNC=new Date();
-    if(!silent)toast('Cases synced — '+CASES.length+' total');
-    return true;
-  }catch(e){if(!silent)toast('Pull failed: '+e.message);return false;}
-}
-
-async function createGist1(){
-  if(!GIST1_TOKEN){toast('Enter token first');return;}
-  try{
-    var payload={description:'CaseEval 1 — Team Data',public:false,files:{}};
-    payload.files[GIST1_FILE]={content:JSON.stringify({version:1,updated:new Date().toISOString(),cases:CASES,policies:[]},null,2)};
-    var resp=await fetch('https://api.github.com/gists',{method:'POST',headers:{'Authorization':'token '+GIST1_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!resp.ok)throw new Error('GitHub '+resp.status);
-    var data=await resp.json();
-    GIST1_ID=data.id;localStorage.setItem('mp_gist_id',GIST1_ID);
-    toast('Gist created! ID: '+GIST1_ID+' — share with your team');
-    renderSet();
-  }catch(e){toast('Error: '+e.message);}
-}
-
-function startAutoSync1(){
-  if(GIST1_INTERVAL)clearInterval(GIST1_INTERVAL);
-  if(!gistReady1())return;
-  pullFromGist1(true);
-  GIST1_INTERVAL=setInterval(function(){if(!document.hidden)pullFromGist1(true);},60000);
-}
-
-// Patch save() to auto-push
-var _origSave1=save;
-save=function(){
-  _origSave1();
-  if(gistReady1()){clearTimeout(save._pt1);save._pt1=setTimeout(function(){pushToGist1(true);},2000);}
-}
+// ── GIST SYNC: removed 8 Dec 2026 ─────────────────
+// CaseEval1 used to copy every case and policy to a GitHub Gist. A secret Gist
+// is only unlisted: anyone with its link can read it, and it sits outside the
+// Firestore security rules. Firestore already syncs the team, so the Gist path
+// was removed. Any GitHub token left on this device is erased on load. The old
+// Gist ID (mp_gist_id) is kept and logged, because it is the only pointer to the
+// copy on GitHub that still has to be deleted by hand: gist.github.com/<id>.
+// The deleted-case registry stays; Firestore uses it too.
+try {
+  localStorage.removeItem('mp_gist_token');
+  var _oldGistId = localStorage.getItem('mp_gist_id');
+  if (_oldGistId) console.warn('[CaseEval] Gist sync was removed. Delete the old copy at https://gist.github.com/' + _oldGistId);
+} catch(e) {}
 </script>
 <script>
 
@@ -12948,6 +12822,8 @@ function loadSheetJS() {
     if(typeof XLSX!=='undefined'){ resolve(); return; }
     var s=document.createElement('script');
     s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.integrity='sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==';
+    s.crossOrigin='anonymous';
     s.onload=resolve; s.onerror=reject;
     document.head.appendChild(s);
   });
