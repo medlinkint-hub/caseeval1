@@ -83,6 +83,39 @@ schedule says:
 | **Waiting period (h)** | how long before cover starts (default 12) |
 | **Bag delivered** | when cover ends; blank means still missing |
 
+### Reading them from the policy
+
+**Read from policy** in that box takes the figures out of the wording attached
+to the case — the policy chosen on the case, or a library policy matching the
+insurer. A policy chosen but missing from the library resolves to *nothing*
+rather than falling back to a different one.
+
+Two rules make the reading safe to rely on:
+
+- **A figure is used only when the clause behind it came too.** The reading
+  must return the verbatim sentence each figure came from; a number with no
+  quote is discarded, not trusted. That is exactly the kind of plausible
+  invention that would otherwise set a wrong benefit limit on a real claim.
+- **Nothing is overwritten on a guess.** A figure the wording does not state
+  comes back null and the field is left as it was.
+
+The clauses it found are shown in the panel, carried into the evaluation, and
+printed in Annex B — so a handler can check each figure and an insurer can be
+shown the words it rests on. Limits typed by hand instead are marked to the
+evaluation as *not matched to the wording*, so it verifies them against the
+schedule.
+
+### No invented waiting period
+
+There is **no default waiting period**. A waiting period invented by the app
+would silently decide whether a purchase early in the delay is payable — if
+the policy says 24 hours and the app assumed 12, purchases at hour 13 would be
+paid that the policy never covered.
+
+So the field starts blank. With none established, **nothing is refused for
+being bought too early**, and the evaluation is told the period was never
+established and to find it in the wording itself.
+
 **Leave a field blank and that limit is not applied.** Nothing is ever capped
 or refused on a guess, and the evaluation is told explicitly when a limit was
 not entered so it finds it in the schedule itself.
@@ -266,7 +299,7 @@ different line, which could duplicate one item and skip another.
 npm run test:tw
 ```
 
-145 checks. The ones worth knowing about:
+165 checks. The ones worth knowing about:
 
 - The rate table is compared cell by cell against a second, independent
   transcription of the sheet, so a future edit cannot quietly drift from it.
@@ -302,6 +335,12 @@ npm run test:tw
   before — nothing capped, nothing excluded.
 - An out-of-window purchase is proved never to be labelled "paid at cost" in
   the annex or the spreadsheet.
+- A figure read from a policy with no clause behind it is proved to be
+  discarded; accepting one fails two checks.
+- No waiting period is proved to be invented; reinstating a 12-hour default
+  fails four checks.
+- A policy chosen on the case but missing from the library is proved to
+  resolve to nothing rather than to a different policy.
 - A same-day purchase is proved to default to *owned*, so the behaviour at
   that ambiguous boundary is deliberate rather than accidental.
 - Switching an item back to *owned* is proved to leave it unassessable until

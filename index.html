@@ -13088,6 +13088,29 @@ function twCalculate(items, settings) {
   };
 }
 
+// The policy wording that applies to this case: the one chosen on the case,
+// otherwise a library policy matching the insurer.
+function twPolicyWordingFor(c) {
+  var out = { wording: '', name: '' };
+  if(!c) return out;
+  var lib = [];
+  try { lib = JSON.parse(localStorage.getItem('mp_policies') || '[]'); } catch(e) { return out; }
+  if(c.selectedPolicy) {
+    var sel = lib.find(function(p){ return p.name === c.selectedPolicy; });
+    if(sel && sel.wording) return { wording: sel.wording, name: sel.name };
+    return out;   // chosen but missing: never fall back to a different policy
+  }
+  if(c.insurer) {
+    var ins = String(c.insurer).toLowerCase();
+    var mt = lib.find(function(p){
+      var pn = String(p.name || '').toLowerCase();
+      return pn && (pn.indexOf(ins) !== -1 || ins.indexOf(pn.split(' ')[0]) !== -1);
+    });
+    if(mt && mt.wording) return { wording: mt.wording, name: mt.name };
+  }
+  return out;
+}
+
 // ── The delayed-baggage benefit's own limits ────────────────────
 // These are policy terms with real numbers, so the app applies them rather
 // than only asking the evaluation to. All are optional: left blank, nothing
@@ -13099,7 +13122,10 @@ function twDelaySettings(c) {
     limit:     num(c.dbLimit),                       // the benefit's sum insured
     perDay:    num(c.dbPerDay),                      // cap per 24 hours, where one applies
     start:     c.delayStart || c.dol || '',          // when the insured was left without the bag
-    waitHours: (c.waitHours === '' || c.waitHours == null) ? 12 : (parseFloat(c.waitHours) || 0),
+    // No default. A waiting period invented here would silently decide whether
+    // a purchase early in the delay is payable; it has to come from the policy.
+    waitHours: (c.waitHours === '' || c.waitHours == null || !isFinite(parseFloat(c.waitHours)))
+                 ? null : parseFloat(c.waitHours),
     delivered: c.bagDelivered || ''                  // when the bag arrived; blank = still missing
   };
 }
@@ -13118,7 +13144,10 @@ function twWindowStatus(purchaseDate, purchaseTime, st) {
   var dayMs = 86400000;
   var startMs = Date.parse(st.start + 'T00:00:00Z');
   if(!isFinite(startMs)) return 'unknown';
-  var openMs = startMs + (st.waitHours || 0) * 3600000;
+  // With no waiting period established, cover is treated as running from the
+  // start of the delay and nothing is refused for being "too early" — the
+  // evaluation is told the period was never established.
+  var openMs = startMs + (st.waitHours == null ? 0 : st.waitHours) * 3600000;
   var openDay = Math.floor(openMs / dayMs) * dayMs;
   var pDay = Date.parse(purchaseDate + 'T00:00:00Z');
   if(!isFinite(pDay)) return 'unknown';
@@ -13606,6 +13635,101 @@ function twUpdateDelay(caseId, field, value) {
   else { var c = getC(caseId); if(c) c[field] = value; }
   twRefresh(caseId);
 }
+// Read the delayed-baggage limits out of the policy that applies to this
+// case, and keep the wording it took them from.
+//
+// Nothing is guessed: a figure the wording does not state comes back null and
+// the field is left alone, and every figure it does fill carries the clause it
+// came from, so a handler can check it and an insurer can be shown it.
+var TW_POLICY_PROMPT = [
+  'You are reading an insurance policy wording for a TPA. Find ONLY the DELAYED or TEMPORARILY MISLAID BAGGAGE benefit — the one that pays for necessities bought while the insured is without their baggage. Ignore the lost/stolen/damaged baggage benefit, which is a different section with different limits.',
+  '',
+  'Return ONLY raw JSON, no markdown:',
+  '{"benefit_limit":null,"benefit_limit_currency":null,"per_day_cap":null,"per_day_max_days":null,"waiting_hours":null,"outward_only":null,"excess":null,"quotes":{"benefit_limit":null,"per_day_cap":null,"waiting_hours":null},"section":null,"notes":null}',
+  '',
+  'RULES — these are real claims and a wrong figure causes a wrong payment:',
+  '1. Copy figures EXACTLY as printed. Never calculate, convert or estimate one.',
+  '2. If the wording does not state something, use null. NEVER guess, and never carry a figure over from the lost-baggage section.',
+  '3. waiting_hours is the number of hours the baggage must be delayed before the benefit starts (commonly 12 or 24). Only fill it if the wording states it.',
+  '4. per_day_cap only where the wording caps spending per 24 hours; otherwise null.',
+  '5. For every figure you return, put the VERBATIM sentence it came from in quotes. A figure with no quote is not acceptable — return null instead.',
+  '6. If several cover levels exist (e.g. Bronze/Silver/Gold), return null for the figures and say so in notes: the TPA must pick the level from the schedule.',
+  '7. outward_only: true only if the wording limits the benefit to the outward journey.'
+].join('\n');
+
+// Decide which figures from a policy reading may be used.
+//
+// A figure is accepted only when it is a positive number AND the reading gave
+// the verbatim sentence it came from. A number with no quote behind it is
+// exactly the kind of plausible invention that would set a wrong benefit limit
+// on a real claim, so it is discarded rather than trusted.
+function twAcceptPolicyFigures(j) {
+  var set = {}, filled = [], skipped = [];
+  var quotes = (j && j.quotes) || {};
+  [['dbLimit', 'benefit_limit', 'benefit limit'],
+   ['dbPerDay', 'per_day_cap', 'cap per 24h'],
+   ['waitHours', 'waiting_hours', 'waiting period']].forEach(function(t) {
+    var field = t[0], key = t[1], label = t[2];
+    var v = parseFloat(j && j[key]);
+    var quote = quotes[key];
+    var hasQuote = typeof quote === 'string' && quote.trim().length > 3;
+    if(isFinite(v) && v > 0 && hasQuote) { set[field] = v; filled.push(label + ' ' + v); }
+    else skipped.push(label);
+  });
+  return { set: set, filled: filled, skipped: skipped };
+}
+
+async function twReadLimitsFromPolicy(caseId) {
+  var c = getC(caseId); if(!c) { toast('Open a case first'); return; }
+  var pol = twPolicyWordingFor(c);
+  if(!pol.wording || pol.wording.trim().length < 200) {
+    toast(c.selectedPolicy
+      ? 'Policy "' + c.selectedPolicy + '" has no wording stored — add it in Settings → Policy Library'
+      : 'No policy wording for this case. Choose one on the case, or add it to the policy library.', 8000);
+    return;
+  }
+  if(typeof getKey === 'function' && !getKey()) { toast('No API key configured'); return; }
+
+  var btn = document.getElementById('tw_read_policy');
+  if(btn) { btn.disabled = true; btn.textContent = 'Reading the policy…'; }
+  try {
+    var wording = pol.wording.trim();
+    if(wording.length > 90000) wording = wording.substring(0, 90000) + '\n[...]';
+    var r = await _apiCallQAPlain(
+      [{ role: 'user', content: 'POLICY WORDING:\n\n' + wording }],
+      TW_POLICY_PROMPT, 1500);
+    var txt = String((r && r.text) || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+    var j;
+    try { j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); }
+    catch(e) { throw new Error('could not read the reply as JSON'); }
+
+    var acc = twAcceptPolicyFigures(j);
+    var set = acc.set, filled = acc.filled, skipped = acc.skipped;
+
+    set.dbPolicySource = pol.name || 'policy wording';
+    set.dbPolicyQuotes = {
+      benefit_limit: (j.quotes && j.quotes.benefit_limit) || '',
+      per_day_cap: (j.quotes && j.quotes.per_day_cap) || '',
+      waiting_hours: (j.quotes && j.quotes.waiting_hours) || '',
+      section: j.section || '', notes: j.notes || '',
+      currency: j.benefit_limit_currency || '', outward_only: j.outward_only === true,
+      readAt: new Date().toISOString()
+    };
+    if(typeof updC === 'function') updC(caseId, set); else Object.assign(c, set);
+    twRefresh(caseId);
+    if(typeof addTL === 'function') addTL(caseId, 'Read the delayed-baggage limits from ' + (pol.name || 'the policy wording'));
+    toast(filled.length
+      ? 'From ' + (pol.name || 'the policy') + ': ' + filled.join(', ')
+          + (skipped.length ? ' · not stated: ' + skipped.join(', ') : '')
+      : 'The wording does not state these limits — enter them from the schedule', 9000);
+  } catch(e) {
+    console.warn('[T&W] policy read failed:', e.message);
+    toast('Could not read the policy: ' + e.message, 7000);
+  } finally {
+    if(btn) { btn.disabled = false; btn.textContent = 'Read from policy'; }
+  }
+}
+
 function _twDelayBoxHTML(c) {
   var st = twDelaySettings(c);
   var f = function(label, field, type, val, ph, hint) {
@@ -13619,20 +13743,39 @@ function _twDelayBoxHTML(c) {
       + '</div>';
   };
   var h = '<div style="border:1px solid var(--bor2);border-radius:6px;padding:11px 12px;background:var(--bg3)">';
-  h += '<div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:3px">Delayed-baggage benefit</div>';
-  h += '<div style="font-size:10px;color:var(--tx3);margin-bottom:9px">From the policy schedule. Leave a field blank and that limit is not applied — nothing is capped or flagged on a guess.</div>';
+  h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px">';
+  h += '<div style="font-size:11px;font-weight:700;color:var(--navy)">Delayed-baggage benefit</div>';
+  h += '<button class="btn bs" id="tw_read_policy" onclick="twReadLimitsFromPolicy(\'' + String(c.id).replace(/'/g, "\\'") + '\')" style="font-size:10px;padding:3px 9px">Read from policy</button>';
+  h += '</div>';
+  h += '<div style="font-size:10px;color:var(--tx3);margin-bottom:9px">Take these from the policy schedule, or read them from the wording on this case. Leave a field blank and that limit is not applied — nothing is capped or refused on a guess.</div>';
   h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px">';
   h += f('Benefit limit (€)', 'dbLimit', 'number', c.dbLimit, '', 'the sum insured for this benefit');
   h += f('Cap per 24h (€)', 'dbPerDay', 'number', c.dbPerDay, '', 'only where the policy has one');
   h += f('Delay began', 'delayStart', 'date', c.delayStart || c.dol || '', '', 'arrival without the bag');
-  h += f('Waiting period (h)', 'waitHours', 'number', (c.waitHours === '' || c.waitHours == null) ? 12 : c.waitHours, '12', 'before cover starts');
+  h += f('Waiting period (h)', 'waitHours', 'number', c.waitHours, 'from the policy', 'before cover starts');
   h += f('Bag delivered', 'bagDelivered', 'date', c.bagDelivered, '', 'blank = still missing');
   h += '</div>';
   if(st.start) {
-    var openMs = Date.parse(st.start + 'T00:00:00Z') + (st.waitHours || 0) * 3600000;
+    var openMs = Date.parse(st.start + 'T00:00:00Z') + (st.waitHours == null ? 0 : st.waitHours) * 3600000;
     h += '<div style="font-size:10px;color:var(--tx2);margin-top:8px">Cover runs from <b>'
        + esc(new Date(openMs).toISOString().replace('T', ' ').slice(0, 16)) + '</b>'
-       + (st.delivered ? ' to <b>' + esc(st.delivered) + '</b>' : ' until the bag is delivered') + '.</div>';
+       + (st.delivered ? ' to <b>' + esc(st.delivered) + '</b>' : ' until the bag is delivered') + '.'
+       + (st.waitHours == null ? ' <span style="color:#d97706">No waiting period established from the policy, so nothing has been refused for being bought too early.</span>' : '')
+       + '</div>';
+  }
+  // The wording each figure came from, so it can be checked and shown.
+  var qd = c.dbPolicyQuotes;
+  if(qd) {
+    h += '<div style="margin-top:9px;border-top:1px solid var(--bor2);padding-top:8px">';
+    h += '<div style="font-size:10px;color:var(--tx2);font-weight:700;margin-bottom:4px">Read from '
+       + esc(c.dbPolicySource || 'the policy wording')
+       + (qd.section ? ' — ' + esc(qd.section) : '') + '</div>';
+    [['benefit_limit', 'Benefit limit'], ['per_day_cap', 'Cap per 24h'], ['waiting_hours', 'Waiting period']].forEach(function(kv) {
+      if(qd[kv[0]]) h += '<div style="font-size:9px;color:var(--tx3);margin-bottom:3px"><b>' + kv[1] + ':</b> “' + esc(qd[kv[0]]) + '”</div>';
+    });
+    if(qd.outward_only) h += '<div style="font-size:9px;color:#d97706;margin-bottom:3px">The wording limits this benefit to the outward journey.</div>';
+    if(qd.notes) h += '<div style="font-size:9px;color:#d97706">' + esc(qd.notes) + '</div>';
+    h += '</div>';
   }
   h += '</div>';
   return h;
@@ -13801,8 +13944,24 @@ function buildTWBlock(caseId) {
   out += 'Never combine (a) or (b) with (c) in one subtotal: they are different benefits with different limits.\n';
   out += 'OFFSET RULE — where the policy says so (standard wording: "any amounts paid, other than hire charges, shall be deducted from the total of any claim payable under this section if the baggage proves to be permanently lost"), any necessities already paid on the delay must be DEDUCTED from the later lost-baggage settlement for the same claim. Check whether necessities have already been paid on this claim and say so, so the same loss is not paid twice.\n';
   out += 'Also confirm the delay actually met the policy waiting period (commonly more than 12 hours from arrival at the outward destination) and that the delay is evidenced by the carrier (PIR / airline delay report). If it did not, the necessities are not payable at all.\n';
+  var _q = c.dbPolicyQuotes;
+  if(_q) {
+    out += 'WHERE THESE LIMITS CAME FROM — read from ' + (c.dbPolicySource || 'the policy wording')
+         + (_q.section ? ', ' + _q.section : '') + '. Quote the wording below if you rely on a figure:\n';
+    if(_q.benefit_limit)  out += '  Benefit limit: "' + _q.benefit_limit + '"\n';
+    if(_q.per_day_cap)    out += '  Cap per 24 hours: "' + _q.per_day_cap + '"\n';
+    if(_q.waiting_hours)  out += '  Waiting period: "' + _q.waiting_hours + '"\n';
+    if(_q.outward_only)   out += '  The wording limits this benefit to the OUTWARD journey — check the delay occurred on it.\n';
+    if(_q.notes)          out += '  Note from the reading: ' + _q.notes + '\n';
+  } else if(r.settings && (r.settings.limit || r.settings.perDay || r.settings.waitHours != null)) {
+    out += 'NOTE: these limits were entered by hand and have not been matched to the policy wording. Verify each against the schedule and quote the clause.\n';
+  }
+  if(r.settings && r.settings.waitHours == null) {
+    out += 'WAITING PERIOD NOT ESTABLISHED: no waiting period has been taken from the policy, so NOTHING has been refused for being bought too early. Find the waiting period in the wording (commonly more than 12 or 24 hours), apply it yourself, and say which purchases fall before it.\n';
+  }
   if(r.settings && r.settings.start) {
-    out += 'COVER WINDOW USED: from ' + r.settings.start + ' plus a waiting period of ' + r.settings.waitHours + ' hour(s)'
+    out += 'COVER WINDOW USED: from ' + r.settings.start
+         + (r.settings.waitHours == null ? ' with NO waiting period applied' : ' plus a waiting period of ' + r.settings.waitHours + ' hour(s)')
          + (r.settings.delivered ? ', to ' + r.settings.delivered + ' when the baggage was delivered' : ', open-ended because the baggage has not been delivered') + '.\n';
   } else {
     out += 'NOTE: no delay start date has been entered on this case, so no purchase has been tested against the cover window. Establish the window from the carrier\'s report and check each receipt against it yourself.\n';
@@ -13876,6 +14035,16 @@ function buildTWAnnexHTML(caseId) {
   h += '</div>';
   h += '<div style="font-size:9px;color:#64748b;margin-top:5px;font-style:italic">Every item shows its full purchase price, the wear &amp; tear deducted and the payable figure. The wear &amp; tear deduction is the depreciation write-down only; it is not the policy deductible/excess, which applies on top.</div>';
 
+  var _aq = c.dbPolicyQuotes;
+  if(_aq && (_aq.benefit_limit || _aq.per_day_cap || _aq.waiting_hours)) {
+    h += '<div style="margin-top:7px;padding:7px 10px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:5px;font-size:9px;color:#115e59">';
+    h += '<b>Benefit limits taken from ' + esc(c.dbPolicySource || 'the policy wording')
+       + (_aq.section ? ', ' + esc(_aq.section) : '') + ':</b>';
+    [['benefit_limit','Benefit limit'],['per_day_cap','Cap per 24h'],['waiting_hours','Waiting period']].forEach(function(kv){
+      if(_aq[kv[0]]) h += '<div style="margin-top:2px">' + kv[1] + ': \u201c' + esc(_aq[kv[0]]) + '\u201d</div>';
+    });
+    h += '</div>';
+  }
   var nm = twNonMonotonic();
   if(nm.length) {
     h += '<div style="margin-top:7px;padding:7px 10px;background:#fff7ed;border:1px solid #fdba74;border-radius:5px;font-size:9px;color:#9a3412">';

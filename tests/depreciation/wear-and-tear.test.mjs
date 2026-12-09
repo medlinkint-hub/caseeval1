@@ -679,6 +679,113 @@ check('an unset benefit limit is reported rather than assumed',
 check('an unset delay start is reported rather than assumed',
   /no delay start date has been entered/.test(unsetPrompt), 'missing note');
 
+// ── 11e. The limits come from the policy, not from a default ───
+// A waiting period invented by the app would silently decide whether a
+// purchase early in the delay is payable, so there is no default: blank means
+// "not established", and nothing is refused for being too early.
+const noWait = await page.evaluate(() => {
+  const items = [{ name: 'Very early', cost: 50, basis: 'necessity', purchaseDate: '2026-06-15', purchaseTime: '01:00' }];
+  const withWait = twCalculate(items, { limit: 0, perDay: 0, start: '2026-06-15', waitHours: 24, delivered: '' });
+  const noneSet  = twCalculate(items, twDelaySettings({ dol: '2026-06-15' }));
+  return { withWait: withWait.outsideWindow, noneSet: noneSet.outsideWindow,
+           hours: twDelaySettings({ dol: '2026-06-15' }).waitHours,
+           twelve: twDelaySettings({ dol: '2026-06-15', waitHours: 12 }).waitHours };
+});
+check('a stated waiting period is applied', noWait.withWait === 1, String(noWait.withWait));
+check('no waiting period is invented when the policy has not been read',
+  noWait.hours === null, String(noWait.hours));
+check('with none established, nothing is refused for being bought too early',
+  noWait.noneSet === 0, String(noWait.noneSet));
+check('a waiting period that IS entered is used as given', noWait.twelve === 12, String(noWait.twelve));
+
+const unsetWait = await page.evaluate(() => {
+  CASES = [{ id: 'tw-nowait', caseNum: 'MAP-1809', patient: 'P', dol: '2026-06-15',
+    twItems: [{ name: 'Toothpaste', cost: 8, basis: 'necessity', purchaseDate: '2026-06-16' }] }];
+  return buildTWBlock('tw-nowait');
+});
+check('the evaluation is told the waiting period was never established',
+  /WAITING PERIOD NOT ESTABLISHED/.test(unsetWait) && /NOTHING has been refused/.test(unsetWait),
+  'missing note');
+check('the evaluation is told to find the waiting period in the wording',
+  /Find the waiting period in the wording/.test(unsetWait), 'missing instruction');
+
+// A figure read from a policy is only used when the clause behind it came too.
+const accept = await page.evaluate(() => ({
+  good: twAcceptPolicyFigures({ benefit_limit: 300, per_day_cap: 100, waiting_hours: 24,
+    quotes: { benefit_limit: 'We will pay up to EUR 300', per_day_cap: 'limited to EUR 100 per 24 hours',
+              waiting_hours: 'delayed for more than 24 hours' } }),
+  noQuotes: twAcceptPolicyFigures({ benefit_limit: 300, per_day_cap: 100, waiting_hours: 24, quotes: {} }),
+  emptyQuote: twAcceptPolicyFigures({ benefit_limit: 300, quotes: { benefit_limit: '  ' } }),
+  nulls: twAcceptPolicyFigures({ benefit_limit: null, per_day_cap: null, waiting_hours: null, quotes: {} }),
+  zero: twAcceptPolicyFigures({ benefit_limit: 0, quotes: { benefit_limit: 'no cover' } }),
+  junk: twAcceptPolicyFigures({}),
+}));
+check('a figure with the clause behind it is accepted',
+  accept.good.set.dbLimit === 300 && accept.good.set.dbPerDay === 100 && accept.good.set.waitHours === 24,
+  JSON.stringify(accept.good.set));
+check('a figure with NO clause behind it is discarded, not trusted',
+  Object.keys(accept.noQuotes.set).length === 0 && accept.noQuotes.skipped.length === 3,
+  JSON.stringify(accept.noQuotes));
+check('an empty or whitespace clause does not count as evidence',
+  Object.keys(accept.emptyQuote.set).length === 0, JSON.stringify(accept.emptyQuote.set));
+check('nulls and zeroes leave the fields alone',
+  Object.keys(accept.nulls.set).length === 0 && Object.keys(accept.zero.set).length === 0,
+  JSON.stringify({ nulls: accept.nulls.set, zero: accept.zero.set }));
+check('a malformed reading is survived rather than thrown on',
+  accept.junk && accept.junk.skipped.length === 3, JSON.stringify(accept.junk));
+
+// The policy behind a case: chosen first, insurer second, never a fallback.
+const resolve = await page.evaluate(() => {
+  localStorage.setItem('mp_policies', JSON.stringify([
+    { name: 'Ethniki Travel 2026', wording: 'ETHNIKI WORDING BODY' },
+    { name: 'Allianz Global', wording: 'ALLIANZ WORDING BODY' },
+  ]));
+  return {
+    chosen:  twPolicyWordingFor({ selectedPolicy: 'Allianz Global', insurer: 'Ethniki' }),
+    byInsurer: twPolicyWordingFor({ insurer: 'Ethniki' }),
+    missing: twPolicyWordingFor({ selectedPolicy: 'Not In Library', insurer: 'Ethniki' }),
+    none:    twPolicyWordingFor({}),
+  };
+});
+check('the policy chosen on the case wins over the insurer match',
+  resolve.chosen.name === 'Allianz Global', JSON.stringify(resolve.chosen));
+check('with none chosen, the insurer is matched',
+  resolve.byInsurer.name === 'Ethniki Travel 2026', JSON.stringify(resolve.byInsurer));
+check('a chosen policy that is missing never falls back to a different one',
+  resolve.missing.wording === '' && resolve.missing.name === '', JSON.stringify(resolve.missing));
+check('no policy and no insurer resolves to nothing', resolve.none.wording === '', JSON.stringify(resolve.none));
+
+// Where the figures came from must travel with them.
+const prov = await page.evaluate(() => {
+  const caseId = 'tw-prov';
+  CASES = [{ id: caseId, caseNum: 'MAP-1810', patient: 'P', dol: '2026-06-15',
+    dbLimit: 300, dbPerDay: 100, waitHours: 24, delayStart: '2026-06-15',
+    dbPolicySource: 'Ethniki Travel 2026',
+    dbPolicyQuotes: { benefit_limit: 'We will pay up to EUR 300 for immediate necessities',
+      per_day_cap: 'limited to EUR 100 in any 24 hours', waiting_hours: 'delayed for more than 24 hours',
+      section: 'Section 4.2', outward_only: true, notes: '' },
+    twItems: [{ name: 'Toothpaste', cost: 8, basis: 'necessity', purchaseDate: '2026-06-17' }] }];
+  return { prompt: buildTWBlock(caseId), annex: buildTWAnnexHTML(caseId), panel: renderTWPanel(getC(caseId)) };
+});
+check('the evaluation is told which policy the limits came from',
+  /WHERE THESE LIMITS CAME FROM/.test(prov.prompt) && /Ethniki Travel 2026/.test(prov.prompt) &&
+  /Section 4\.2/.test(prov.prompt), 'provenance missing from the prompt');
+check('the evaluation gets the clause behind each figure',
+  /We will pay up to EUR 300 for immediate necessities/.test(prov.prompt) &&
+  /limited to EUR 100 in any 24 hours/.test(prov.prompt), 'quotes missing');
+check('an outward-only benefit is flagged to the evaluation',
+  /OUTWARD journey/.test(prov.prompt), 'outward-only not flagged');
+check('the annex and the panel both show the clauses',
+  /Benefit limits taken from/.test(prov.annex) && /Read from Ethniki Travel 2026/.test(prov.panel),
+  'provenance missing from annex or panel');
+const hand = await page.evaluate(() => {
+  CASES = [{ id: 'tw-hand', caseNum: 'MAP-1811', patient: 'P', dol: '2026-06-15', dbLimit: 300,
+    twItems: [{ name: 'T', cost: 8, basis: 'necessity', purchaseDate: '2026-06-17' }] }];
+  return buildTWBlock('tw-hand');
+});
+check('limits typed by hand are flagged as unmatched to the wording',
+  /entered by hand and have not been matched/.test(hand), 'missing note');
+
 // ── 12. The two annexes stay separate in the saved report ───────
 // Annex B is computed from the rate card, not read off a document, so it must
 // not sit under Annex A's heading or its "every figure read from the
