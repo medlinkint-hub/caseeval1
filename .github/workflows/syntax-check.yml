@@ -61,3 +61,9 @@ jobs:
       # under another patient's claim is a confidentiality failure.
       - name: Case file isolation & duplicate handling
         run: npm run test:files
+
+      # The evaluation report must carry the amounts it was based on, and offer
+      # them as a spreadsheet. A verdict with no itemised backing cannot be
+      # checked later or defended to an insurer.
+      - name: Extracted amounts reach the report and the download
+        run: npm run test:amounts
