@@ -26,6 +26,37 @@ Open a case → the **⚖ Wear & Tear / Depreciation** card, under Financial.
 Set the case's **Date of Loss** before importing — every age is measured
 against it. Without it, ages are left blank for you to type in months.
 
+## Two bases: depreciate, or pay at cost
+
+Not every item on a baggage claim is depreciated, and getting this wrong
+under-pays the claimant. Each item is settled one of two ways:
+
+| Settled as | What it is | How it is paid |
+|---|---|---|
+| **Owned — depreciate** | something the claimant owned and lost or had damaged | its depreciated value, per the rate card |
+| **Bought after loss — at cost** | an immediate necessity bought *because* the baggage was lost or delayed | **at its purchase price, nothing deducted** |
+
+Delayed-baggage cover pays "the cost of immediate necessities purchased". On a
+**delay** claim most or all of the receipts are those emergency purchases —
+brand new, bought days ago — so depreciating them is simply wrong. Under the
+supplied card a toothbrush bought yesterday would otherwise attract the
+Cosmetics 0–1 month rate of **50%**. That is the trap this prevents.
+
+**The basis is set from the dates, not guessed.** An item bought *after* the
+date of loss cannot be one that was lost, so **Import items from receipts**
+marks it *paid at cost* automatically, and asks for no age and no category for
+it. An item bought on or before the date of loss imports as *owned* and is
+depreciated. A purchase on the **same day** as the loss defaults to *owned* —
+it is genuinely ambiguous, so the handler decides. Change any item with the
+**Settled as** dropdown; switching to *paid at cost* clears the age and
+category, and switching back asks for them again rather than reusing stale
+values.
+
+The totals, the evaluation, Annex B and the spreadsheet all keep the two apart
+and never mix them in one subtotal. The evaluation is told explicitly never to
+apply a percentage to an at-cost item, and to state which benefit and
+sub-limit those purchases fall under.
+
 ## Both amounts, every time
 
 Every item shows **three** figures side by side, in every output — the panel,
@@ -45,6 +76,24 @@ can be shown the euro amount directly.
 
 An item that cannot be assessed yet shows no deducted amount at all — not a
 zero, which would read as "nothing was deducted".
+
+## What Lloyd's actually requires
+
+Lloyd's-market travel wording pays baggage **"after making reasonable
+allowance for wear, tear and depreciation"**. That is the whole rule: Lloyd's
+sets the *principle* and publishes **no percentage table**. This rate card is
+HWA's own instrument, and the only test it has to meet is that it be
+**reasonable** and consistently applied.
+
+Two consequences worth keeping in mind:
+
+- A rate that **falls** as an item ages (see the Cosmetics note below) is the
+  hardest thing to defend against a "reasonable" test, because it values an
+  older item above a newer one.
+- Policies commonly **exclude perfumes, cosmetics and perishables** from
+  baggage cover altogether, and separately exclude loss *caused by* wear,
+  tear, depreciation or "any gradual occurrence". Check the wording before
+  depreciating at all — the question may not arise.
 
 ## The rate card
 
@@ -154,7 +203,7 @@ different line, which could duplicate one item and skip another.
 npm run test:tw
 ```
 
-88 checks. The ones worth knowing about:
+109 checks. The ones worth knowing about:
 
 - The rate table is compared cell by cell against a second, independent
   transcription of the sheet, so a future edit cannot quietly drift from it.
@@ -174,6 +223,12 @@ npm run test:tw
   spreadsheet.
 - Each spreadsheet total is proved to sit under its own column, so inserting a
   column cannot misalign them.
+- A purchase dated after the loss is proved to be paid at full cost and to
+  escape the 50% cosmetics rate; removing that logic fails eight checks.
+- A same-day purchase is proved to default to *owned*, so the behaviour at
+  that ambiguous boundary is deliberate rather than accidental.
+- Switching an item back to *owned* is proved to leave it unassessable until
+  an age and category are supplied, rather than depreciating on stale values.
 - Annex B is proved to sit outside Annex A's heading and note, with its own
   download, on its own page.
 - Re-importing after the receipts are re-extracted in a different order is

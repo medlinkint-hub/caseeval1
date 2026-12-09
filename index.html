@@ -1964,7 +1964,7 @@ For travel insurance claims, additionally assess:
 
 7. TERRORISM / POLITICAL RISK: Passive victims covered under modern policies. Active participation excluded. Check FCO/government travel warnings — travel to areas with active warnings may void coverage.
 
-8. BAGGAGE AND PERSONAL EFFECTS — WEAR AND TEAR: Most policies indemnify lost, stolen or damaged belongings at their value AT THE DATE OF LOSS, not at what they cost new, so each item is written down for age. Where a WEAR & TEAR / DEPRECIATION block appears in the case data, it has already been computed from HWA's rate card: use its per-item percentages and depreciated values exactly as given and do not recalculate them. Settle at the depreciated value unless the policy is expressly new-for-old or waives wear and tear, in which case say so and settle at cost. Never apply a percentage to an item the block marks as not assessable — put it in PENDING INFORMATION instead. The wear and tear deduction is separate from, and applied before, the policy deductible/excess and any co-payment.
+8. BAGGAGE AND PERSONAL EFFECTS — WEAR AND TEAR: Never apply wear and tear to an item bought AFTER the date of loss. Those are immediate necessities purchased because the baggage was lost or delayed, and delayed-baggage cover pays "the cost of immediate necessities purchased" — i.e. at their purchase price, subject only to that benefit's own sub-limit and any excess. Depreciation applies ONLY to the belongings the claimant already owned and lost or had damaged. On a delay claim most or all of the receipts are replacement purchases, so check each receipt's date against the date of loss before any deduction is considered. Most policies indemnify lost, stolen or damaged belongings at their value AT THE DATE OF LOSS, not at what they cost new, so each such item is written down for age. Where a WEAR & TEAR / DEPRECIATION block appears in the case data, it has already been computed from HWA's rate card: use its per-item percentages and depreciated values exactly as given and do not recalculate them. Settle at the depreciated value unless the policy is expressly new-for-old or waives wear and tear, in which case say so and settle at cost. Never apply a percentage to an item the block marks as not assessable — put it in PENDING INFORMATION instead. The wear and tear deduction is separate from, and applied before, the policy deductible/excess and any co-payment.
 
 ═══════════════════════════════════════════════
 SECTION VI — MANDATORY 13-SECTION OUTPUT
@@ -2066,6 +2066,7 @@ MANDATORY FINANCIAL CALCULATION:
 
 9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
 Include this section whenever a WEAR & TEAR / DEPRECIATION block appears in the case data; otherwise write "Not applicable - no personal-effects items listed" and move on.
+- Separate the two bases before anything else. Items the data marks SETTLED AT COST were bought after the date of loss and are paid at their purchase price with NO deduction; say so explicitly and state which benefit and sub-limit they fall under. Items the claimant owned and lost are paid at their depreciated value. Never mix the two in one subtotal.
 - Reproduce the per-item table exactly as computed, and for EVERY item give BOTH amounts side by side: the FULL PURCHASE PRICE before any deduction, the WEAR AND TEAR AMOUNT deducted in euros, and the PAYABLE figure after it - never only the end figure. Columns: item, purchase date, age in months, category, age band, wear and tear percentage, full price, wear and tear deducted, payable. Do not recompute a band or a percentage.
 - State the three totals the same way: the total full price of all listed items, the total wear and tear deducted, and the total payable after it. Anyone reading the evaluation must be able to see what came off what without doing any arithmetic.
 - State the total initial cost, the value after wear and tear, and the wear and tear deduction. Call it the wear and tear deduction, never "deductible", so it is not confused with the policy excess.
@@ -12949,33 +12950,69 @@ function twAgeMonths(purchaseDate, lossDate) {
   return Math.round((months + frac) * 100) / 100;
 }
 
-// items: [{name, cost, ageMonths, category}]
+// Two kinds of item, settled differently:
+//
+//   'owned'       an item the claimant owned and lost or had damaged. Paid at
+//                 its depreciated value - the rate card applies.
+//   'replacement' an immediate necessity bought BECAUSE the baggage was lost
+//                 or delayed. Delayed-baggage cover pays "the cost of
+//                 immediate necessities purchased", so it is paid AT COST.
+//
+// Depreciating a replacement is the trap this guards against: on a delay claim
+// the receipts are emergency purchases made days ago, and under the supplied
+// card a toothbrush bought yesterday would attract the Cosmetics 0-1 month
+// rate of 50%. A replacement therefore needs no age and no category, and
+// never shows a deduction.
+//
+// items: [{name, cost, ageMonths, category, basis}]
+function twBasisOf(it) {
+  return (it && it.basis === 'replacement') ? 'replacement' : 'owned';
+}
+
 function twCalculate(items) {
   var rates = getTWRates();          // read once, not per item
-  var rows = [], totalInitial = 0, totalAfter = 0, unresolved = 0, unresolvedCost = 0;
+  var rows = [], totalInitial = 0, totalAfter = 0;
+  var unresolved = 0, unresolvedCost = 0, replacements = 0, replacementCost = 0;
+
   (items || []).forEach(function(it) {
     var cost = parseFloat(it && it.cost);
     if(!isFinite(cost) || cost < 0) cost = 0;
-    var rate = twRateFor(it && it.category, it && it.ageMonths, rates);
-    var band = twBandIndex(it && it.ageMonths);
-    var resolved = rate !== null;
-    var current = resolved ? cost * (1 - rate) : null;
-    totalInitial += cost;
-    if(resolved) { totalAfter += current; } else { unresolved++; unresolvedCost += cost; }
-    rows.push({
+    var basis = twBasisOf(it);
+    var row = {
       name: (it && it.name) || '',
-      // The euro amount taken off this item. Shown everywhere beside the full
-      // purchase price, so neither figure has to be worked out by hand and a
-      // claimant querying a deduction can see exactly what came off what.
-      deducted: resolved ? cost - current : null,
+      basis: basis,
       category: (it && it.category) || '',
       ageMonths: (it && it.ageMonths !== '' && it.ageMonths != null) ? parseFloat(it.ageMonths) : null,
       purchaseDate: (it && it.purchaseDate) || '',
-      band: band >= 0 ? TW_BANDS[band].label : '',
-      cost: cost, rate: rate, currentValue: current, resolved: resolved,
-      source: (it && it.source) || '', guessed: !!(it && it.guessed)
-    });
+      cost: cost,
+      source: (it && it.source) || '',
+      guessed: !!(it && it.guessed)
+    };
+
+    if(basis === 'replacement') {
+      // Paid at cost. No rate, no band, nothing deducted.
+      row.band = 'paid at cost';
+      row.rate = 0;
+      row.deducted = 0;
+      row.currentValue = cost;
+      row.resolved = true;
+      replacements++; replacementCost += cost;
+    } else {
+      var rate = twRateFor(row.category, row.ageMonths, rates);
+      var b = twBandIndex(row.ageMonths);
+      row.band = b >= 0 ? TW_BANDS[b].label : '';
+      row.rate = rate;
+      row.resolved = rate !== null;
+      row.deducted = row.resolved ? cost * rate : null;
+      row.currentValue = row.resolved ? cost * (1 - rate) : null;
+      if(!row.resolved) { unresolved++; unresolvedCost += cost; }
+    }
+
+    totalInitial += cost;
+    if(row.resolved) totalAfter += row.currentValue;
+    rows.push(row);
   });
+
   return {
     rows: rows,
     totalInitial: totalInitial,
@@ -12983,14 +13020,27 @@ function twCalculate(items) {
     // treated as worth nothing, nor as worth its full price.
     totalAfter: totalAfter,
     resolvedInitial: totalInitial - unresolvedCost,
-    // The deduction is the sum of cost x rate over RESOLVED items only. The
-    // workbook's M5-M6 instead counts an uncategorised item's whole cost as
+    // The deduction is the sum of cost x rate over items actually depreciated.
+    // The workbook's M5-M6 instead counts an uncategorised item's whole cost as
     // depreciation, because its Current Value cell is blank; that would show a
-    // 100% write-down on an item nobody has actually assessed.
+    // 100% write-down on an item nobody has assessed.
     deduction: totalInitial - totalAfter - unresolvedCost,
     unresolved: unresolved,
-    unresolvedCost: unresolvedCost
+    unresolvedCost: unresolvedCost,
+    replacements: replacements,
+    replacementCost: replacementCost
   };
+}
+
+// An item bought AFTER the date of loss cannot be one that was lost, so it is
+// an emergency replacement. This is the one signal precise enough to default
+// the basis from, rather than guessing from the description.
+function twBoughtAfterLoss(purchaseDate, lossDate) {
+  if(!purchaseDate || !lossDate) return false;
+  var p = new Date(purchaseDate), l = new Date(lossDate);
+  if(isNaN(p.getTime()) || isNaN(l.getTime())) return false;
+  return Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate())
+       > Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate());
 }
 
 // ── Category guessing from a receipt line ───────────────────────
@@ -13050,7 +13100,7 @@ function twImportFromReceipts(caseId) {
   var seen = {};
   existing.forEach(function(it){ if(it.source) seen[it.source] = true; });
 
-  var added = 0, noDate = 0, noCat = 0;
+  var added = 0, noDate = 0, noCat = 0, replaced = 0;
   invs.forEach(function(inv, ii) {
     var v = (typeof _invView === 'function') ? _invView(inv) : null;
     if(!v) return;
@@ -13068,13 +13118,18 @@ function twImportFromReceipts(caseId) {
       if(!isFinite(gross) || gross <= 0) return;       // nothing to depreciate
       var costEUR = (curOk && typeof toEUR === 'function') ? toEUR(gross, cur) : gross;
       var pDate = it.date || v.date || '';
-      var age = c.dol ? twAgeMonths(pDate, c.dol) : null;
-      if(age == null) noDate++;
-      var guess = twGuessCategory(it.desc || it.orig);
-      if(!guess) noCat++;
+      // Bought after the loss, so it cannot be an item that was lost: it is an
+      // emergency replacement and is paid at cost, not depreciated.
+      var isReplacement = twBoughtAfterLoss(pDate, c.dol);
+      var age = (c.dol && !isReplacement) ? twAgeMonths(pDate, c.dol) : null;
+      if(isReplacement) { replaced++; }
+      else if(age == null) { noDate++; }
+      var guess = isReplacement ? null : twGuessCategory(it.desc || it.orig);
+      if(!isReplacement && !guess) noCat++;
       existing.push({
         name: (it.desc || it.orig || 'Item').slice(0, 120),
         cost: Math.round(costEUR * 100) / 100,
+        basis: isReplacement ? 'replacement' : 'owned',
         ageMonths: age == null ? '' : age,
         purchaseDate: pDate,
         category: guess || '',
@@ -13089,6 +13144,7 @@ function twImportFromReceipts(caseId) {
   twSaveItems(caseId, existing);
   twRefresh(caseId);
   var msg = 'Imported ' + added + ' item' + (added === 1 ? '' : 's');
+  if(replaced) msg += ' · ' + replaced + ' bought after the loss → paid at cost, not depreciated';
   if(noCat)  msg += ' · ' + noCat + ' need a category';
   if(noDate) msg += ' · ' + noDate + ' need an age';
   toast(msg);
@@ -13125,10 +13181,18 @@ function twUpdateItem(caseId, idx, field, value) {
   items[idx][field] = value;
   // A category the handler sets is a decision, not a guess any more.
   if(field === 'category') items[idx].guessed = false;
+  // Switching to "paid at cost" drops the age and category, which no longer
+  // apply; switching back asks for them again rather than reusing stale ones.
+  if(field === 'basis') {
+    items[idx].guessed = false;
+    if(value === 'replacement') { items[idx].ageMonths = ''; items[idx].category = ''; }
+  }
   // An age typed by hand overrides whatever the purchase date implied.
   if(field === 'ageMonths') items[idx].purchaseDate = items[idx].purchaseDate || '';
   twSaveItems(caseId, items);
-  twRecalc(caseId);
+  // A basis change empties the age and category inputs, so the row is redrawn;
+  // every other field only changes the computed cells beside it.
+  if(field === 'basis') twRefresh(caseId); else twRecalc(caseId);
 }
 // Recompute every age from its purchase date against the case's date of loss.
 function twRecomputeAges(caseId) {
@@ -13164,7 +13228,11 @@ function twRecalc(caseId) {
     var p = document.getElementById('tw_rate_' + i);
     var v = document.getElementById('tw_val_' + i);
     var dd = document.getElementById('tw_ded_' + i);
-    if(dd) { dd.textContent = row.resolved ? '−' + _twMoney(row.deducted) : '—'; dd.style.color = row.resolved ? '#b45309' : '#dc2626'; }
+    var isRep = row.basis === 'replacement';
+    if(dd) {
+      dd.textContent = isRep ? 'at cost' : row.resolved ? '−' + _twMoney(row.deducted) : '—';
+      dd.style.color = isRep ? 'var(--tx3)' : row.resolved ? '#b45309' : '#dc2626';
+    }
     if(b) b.textContent = row.band || '—';
     if(p) { p.textContent = _twPct(row.rate); p.style.color = row.resolved ? 'var(--tx2)' : '#dc2626'; }
     if(v) { v.textContent = row.resolved ? _twMoney(row.currentValue) : 'needs a category'; v.style.color = row.resolved ? 'var(--navy)' : '#dc2626'; }
@@ -13181,6 +13249,9 @@ function _twTotalsHTML(r) {
   };
   var h = '';
   h += line('Total full price, before wear &amp; tear', _twMoney(r.totalInitial));
+  if(r.replacements) {
+    h += line(r.replacements + ' bought after the loss, paid at cost', _twMoney(r.replacementCost), '#0f766e');
+  }
   if(r.unresolved) {
     h += line(r.unresolved + ' item' + (r.unresolved===1?'':'s') + ' not yet assessed', _twMoney(r.unresolvedCost), '#dc2626');
     h += line('Assessed items, at full price', _twMoney(r.resolvedInitial));
@@ -13241,10 +13312,10 @@ function renderTWPanel(c) {
 
   // Items table
   h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">';
-  h += '<table style="width:100%;border-collapse:collapse;font-size:11px;min-width:720px">';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:11px;min-width:880px">';
   h += '<thead><tr style="background:var(--bg3)">'
-     + ['Item','Full price (€)','Purchased','Age','Category','Band','T&amp;W %','Less W&amp;T (€)','Payable (€)',''].map(function(t,i){
-         return '<th style="text-align:' + (i===1||i===6||i===7||i===8?'right':'left') + ';padding:6px 7px;border-bottom:1px solid var(--bor2);font-weight:700;color:var(--tx2);white-space:nowrap">' + t + '</th>';
+     + ['Item','Settled as','Full price (€)','Purchased','Age','Category','Band','T&amp;W %','Less W&amp;T (€)','Payable (€)',''].map(function(t,i){
+         return '<th style="text-align:' + (i===2||i===7||i===8||i===9?'right':'left') + ';padding:6px 7px;border-bottom:1px solid var(--bor2);font-weight:700;color:var(--tx2);white-space:nowrap">' + t + '</th>';
        }).join('')
      + '</tr></thead><tbody>';
 
@@ -13255,6 +13326,15 @@ function renderTWPanel(c) {
     h += '<td style="padding:4px 6px"><input value="' + _twAttr(it.name) + '" placeholder="Item description"'
        + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'name\',this.value)"'
        + ' style="width:100%;min-width:140px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff"></td>';
+    // How it is settled: depreciated, or paid at cost as an emergency purchase.
+    var _isRep = twBasisOf(it) === 'replacement';
+    h += '<td style="padding:4px 6px"><select onchange="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'basis\',this.value)"'
+       + ' style="width:100%;min-width:132px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff">'
+       + '<option value="owned"' + (_isRep ? '' : ' selected') + '>Owned — depreciate</option>'
+       + '<option value="replacement"' + (_isRep ? ' selected' : '') + '>Bought after loss — at cost</option>'
+       + '</select>'
+       + (_isRep ? '<div style="font-size:9px;color:#0f766e;margin-top:2px">emergency purchase — no wear &amp; tear</div>' : '')
+       + '</td>';
     // Cost
     h += '<td style="padding:4px 6px;text-align:right"><input type="number" step="0.01" min="0" value="' + _twAttr(it.cost) + '"'
        + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'cost\',this.value)"'
@@ -13263,6 +13343,12 @@ function renderTWPanel(c) {
     h += '<td style="padding:4px 6px"><input type="date" value="' + _twAttr(it.purchaseDate) + '"'
        + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'purchaseDate\',this.value)"'
        + ' style="width:124px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff"></td>';
+    // Age and category decide the rate, so neither is asked for on an item
+    // paid at cost — asking would imply a deduction is coming.
+    if(_isRep) {
+      h += '<td style="padding:4px 7px;color:var(--tx3)">n/a</td>';
+      h += '<td style="padding:4px 7px;color:var(--tx3)">n/a</td>';
+    } else {
     // Age
     h += '<td style="padding:4px 6px"><input type="number" step="0.01" min="0" value="' + _twAttr(it.ageMonths) + '" placeholder="months"'
        + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'ageMonths\',this.value)"'
@@ -13277,10 +13363,11 @@ function renderTWPanel(c) {
     h += '</select>';
     if(it.guessed && it.category) h += '<div style="font-size:9px;color:#d97706;margin-top:2px">suggested from the description — confirm it</div>';
     h += '</td>';
+    }
     // Derived
     h += '<td id="tw_band_' + i + '" style="padding:4px 7px;color:var(--tx3);white-space:nowrap">' + esc(row.band || '—') + '</td>';
     h += '<td id="tw_rate_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved ? 'var(--tx2)' : '#dc2626') + '">' + _twPct(row.rate) + '</td>';
-    h += '<td id="tw_ded_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved ? '#b45309' : '#dc2626') + '">' + (row.resolved ? '−' + _twMoney(row.deducted) : '—') + '</td>';
+    h += '<td id="tw_ded_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (_isRep ? 'var(--tx3)' : row.resolved ? '#b45309' : '#dc2626') + '">' + (_isRep ? 'at cost' : row.resolved ? '−' + _twMoney(row.deducted) : '—') + '</td>';
     h += '<td id="tw_val_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved ? 'var(--navy)' : '#dc2626') + '">' + (row.resolved ? _twMoney(row.currentValue) : 'needs a category') + '</td>';
     // Remove
     h += '<td style="padding:4px 6px"><button onclick="twRemoveItem(\'' + q(cid) + '\',' + i + ')" title="Remove item"'
@@ -13369,6 +13456,14 @@ function buildTWBlock(caseId) {
 
   r.rows.forEach(function(row, i) {
     out += (i+1) + '. ' + (row.name || '(unnamed item)') + '\n';
+    if(row.basis === 'replacement') {
+      out += '   SETTLED AT COST — bought AFTER the date of loss, so this is an immediate necessity purchased because the baggage was lost or delayed, not an item that was lost.\n';
+      out += '   Purchased: ' + (row.purchaseDate || 'not established')
+           + ' | FULL PRICE: EUR ' + row.cost.toFixed(2)
+           + ' | LESS WEAR & TEAR: EUR 0.00 (none applies)'
+           + ' | PAYABLE: EUR ' + row.currentValue.toFixed(2) + '\n';
+      return;
+    }
     out += '   Purchase cost: EUR ' + row.cost.toFixed(2)
          + ' | Purchased: ' + (row.purchaseDate || 'not established')
          + ' | Age: ' + (row.ageMonths == null ? 'NOT ESTABLISHED' : row.ageMonths + ' months')
@@ -13383,6 +13478,10 @@ function buildTWBlock(caseId) {
 
   out += '\nTOTALS\n';
   out += '  Total FULL PRICE of the listed items: EUR ' + r.totalInitial.toFixed(2) + '\n';
+  if(r.replacements) {
+    out += '  Of which bought AFTER the loss and paid AT COST (' + r.replacements + ' item(s)): EUR ' + r.replacementCost.toFixed(2)
+         + ' — no wear & tear applies to these; they are settled under the delayed/lost baggage necessities benefit, subject to that benefit\'s own sub-limit.\n';
+  }
   if(r.unresolved) {
     out += '  Not yet assessable (' + r.unresolved + ' item(s)): EUR ' + r.unresolvedCost.toFixed(2) + ' — excluded from the figures below\n';
     out += '  Assessed items, at cost: EUR ' + r.resolvedInitial.toFixed(2) + '\n';
@@ -13396,6 +13495,7 @@ function buildTWBlock(caseId) {
     out += '\nRATE CARD ANOMALY (state this in the financial section if any of these categories is used): ';
     out += nm.map(function(n){ return n.category + ' falls from ' + (n.prevRate*100).toFixed(1) + '% at "' + n.prevBand + '" to ' + (n.rate*100).toFixed(1) + '% at "' + n.band + '", so an older item is valued higher than a newer one'; }).join('; ') + '.\n';
   }
+  out += '\nTWO BASES ARE IN USE. Items marked SETTLED AT COST were bought after the date of loss as immediate necessities and are paid at their purchase price — never apply a wear & tear percentage to them. Every other item is an item the claimant owned and lost or had damaged, and is paid at its depreciated value.\n';
   out += '\nHOW TO USE THIS: settlement for these items is the DEPRECIATED value, not the purchase price, where the policy indemnifies on an indemnity (wear-and-tear) basis rather than new-for-old. Show the per-item table and the deduction in the financial section. If the policy is new-for-old or waives wear & tear, say so and do not apply the deduction.\n';
   out += '=== END WEAR & TEAR ===\n';
   return out;
@@ -13416,21 +13516,23 @@ function buildTWAnnexHTML(caseId) {
 
   h += '<table style="width:100%;border-collapse:collapse;font-size:10px">';
   h += '<thead><tr style="background:#f1f5f9">'
-     + ['Item','Purchased','Age (mo)','Category','Band','T&amp;W %','Full price (€)','Less W&amp;T (€)','Payable (€)'].map(function(t,i){
-         return '<th style="text-align:' + (i>=5?'right':'left') + ';padding:5px 7px;border-bottom:1px solid #cbd5e1;font-weight:700;color:#334155">' + t + '</th>';
+     + ['Item','Settled as','Purchased','Age (mo)','Category','Band','T&amp;W %','Full price (€)','Less W&amp;T (€)','Payable (€)'].map(function(t,i){
+         return '<th style="text-align:' + (i>=6?'right':'left') + ';padding:5px 7px;border-bottom:1px solid #cbd5e1;font-weight:700;color:#334155">' + t + '</th>';
        }).join('') + '</tr></thead><tbody>';
   r.rows.forEach(function(row) {
     h += '<tr style="border-bottom:1px solid #e2e8f0">';
     h += '<td style="padding:4px 7px;color:#0f172a">' + esc(row.name || '—')
        + (row.guessed && row.category ? ' <span style="color:#b45309;font-size:9px">(category suggested, unconfirmed)</span>' : '') + '</td>';
+    h += '<td style="padding:4px 7px;color:' + (row.basis === 'replacement' ? '#0f766e' : '#475569') + '">'
+       + (row.basis === 'replacement' ? 'Bought after loss — at cost' : 'Owned — depreciated') + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + esc(row.purchaseDate || '—') + '</td>';
-    h += '<td style="padding:4px 7px;color:#475569">' + (row.ageMonths == null ? '—' : esc(String(row.ageMonths))) + '</td>';
-    h += '<td style="padding:4px 7px;color:#475569">' + esc(row.category || '—') + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'replacement' ? 'n/a' : row.ageMonths == null ? '—' : esc(String(row.ageMonths))) + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'replacement' ? 'n/a' : esc(row.category || '—')) + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + esc(row.band || '—') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved?'#475569':'#dc2626') + '">' + _twPct(row.rate) + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:#0f172a">' + row.cost.toFixed(2) + '</td>';
-    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved?'#b45309':'#dc2626') + '">'
-       + (row.resolved ? '\u2212' + row.deducted.toFixed(2) : '\u2014') + '</td>';
+    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.basis === 'replacement' ? '#0f766e' : row.resolved?'#b45309':'#dc2626') + '">'
+       + (row.basis === 'replacement' ? 'at cost' : row.resolved ? '\u2212' + row.deducted.toFixed(2) : '\u2014') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved?'#1a2a72':'#dc2626') + '">'
        + (row.resolved ? row.currentValue.toFixed(2) : 'not assessed') + '</td>';
     h += '</tr>';
@@ -13439,6 +13541,7 @@ function buildTWAnnexHTML(caseId) {
 
   h += '<div style="margin-top:8px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">';
   var lines = [['Total full price, before wear & tear', r.totalInitial, false]];
+  if(r.replacements) lines.push([r.replacements + ' bought after the loss, paid at cost', r.replacementCost, false]);
   if(r.unresolved) {
     lines.push([r.unresolved + ' item(s) not yet assessed — excluded below', r.unresolvedCost, false]);
     lines.push(['Assessed items, at full price', r.resolvedInitial, false]);
@@ -13473,7 +13576,7 @@ function buildTWRows(caseId) {
   // Both amounts sit on every row: the full price before any deduction, the
   // euro amount taken off, and what is payable after it. Nobody downstream
   // should have to subtract one column from another to see what was deducted.
-  var HEAD = ['Case','Patient','Date of loss','Item','Purchase date','Age (months)','Category',
+  var HEAD = ['Case','Patient','Date of loss','Item','Settled as','Purchase date','Age (months)','Category',
     'Category confirmed','Age band','Wear & tear %','Full price EUR','Wear & tear deducted EUR',
     'Payable after W&T EUR','Imported from'];
   var I_FULL = HEAD.indexOf('Full price EUR'),
@@ -13482,12 +13585,16 @@ function buildTWRows(caseId) {
 
   var rows = [HEAD];
   r.rows.forEach(function(row) {
-    rows.push([c.caseNum || '', c.patient || '', c.dol || '', row.name, row.purchaseDate,
-      row.ageMonths == null ? '' : row.ageMonths, row.category,
-      row.category ? (row.guessed ? 'no - suggested' : 'yes') : 'no - not chosen',
-      row.band, row.rate == null ? '' : (row.rate * 100).toFixed(1),
+    var rep = row.basis === 'replacement';
+    rows.push([c.caseNum || '', c.patient || '', c.dol || '', row.name,
+      rep ? 'bought after loss - paid at cost' : 'owned - depreciated',
+      row.purchaseDate,
+      rep ? 'n/a' : row.ageMonths == null ? '' : row.ageMonths,
+      rep ? 'n/a' : row.category,
+      rep ? 'n/a' : row.category ? (row.guessed ? 'no - suggested' : 'yes') : 'no - not chosen',
+      row.band, rep ? '' : row.rate == null ? '' : (row.rate * 100).toFixed(1),
       row.cost.toFixed(2),
-      row.resolved ? row.deducted.toFixed(2) : '',
+      rep ? '0.00' : row.resolved ? row.deducted.toFixed(2) : '',
       row.resolved ? row.currentValue.toFixed(2) : '',
       row.source ? 'receipt line ' + row.source : 'entered by hand']);
   });
@@ -13500,6 +13607,7 @@ function buildTWRows(caseId) {
   };
   rows.push([]);
   rows.push(total('Total full price, all items', I_FULL, r.totalInitial));
+  if(r.replacements) rows.push(total('Bought after the loss, paid at cost (' + r.replacements + ' items)', I_FULL, r.replacementCost));
   if(r.unresolved) {
     rows.push(total('Not yet assessed (' + r.unresolved + ' items)', I_FULL, r.unresolvedCost));
     rows.push(total('Assessed items, at full price', I_FULL, r.resolvedInitial));

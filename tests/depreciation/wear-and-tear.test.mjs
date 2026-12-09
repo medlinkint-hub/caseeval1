@@ -392,6 +392,124 @@ check('each total sits under its own column, not a neighbouring one',
   tFull && tFull[iFull] === '1300.00' && tDed && tDed[iDed] === '300.00' && tPay && tPay[iPay] === '700.00',
   JSON.stringify({ full: tFull && tFull[iFull], ded: tDed && tDed[iDed], pay: tPay && tPay[iPay] }));
 
+// ── 11c. Items bought BECAUSE the bag was lost are paid at cost ─
+// The trap: on a delay claim the receipts are emergency purchases made days
+// ago. Under the supplied card a toothbrush bought yesterday would attract
+// the Cosmetics 0-1 month rate of 50%. A replacement takes no rate at all.
+const rep = await page.evaluate(() => {
+  const r = twCalculate([
+    { name: 'Toothpaste', cost: 8, basis: 'replacement', purchaseDate: '2026-06-17' },
+    { name: 'Emergency shirt', cost: 40, basis: 'replacement', purchaseDate: '2026-06-17' },
+    { name: 'Lost laptop', cost: 1000, ageMonths: 30, category: 'Electronic Equipment', basis: 'owned' },
+  ]);
+  return { rows: r.rows, t: r };
+});
+check('an emergency purchase is paid at its full cost, with nothing deducted',
+  rep.rows[0].currentValue === 8 && rep.rows[0].deducted === 0 && rep.rows[0].rate === 0,
+  JSON.stringify({ payable: rep.rows[0].currentValue, deducted: rep.rows[0].deducted }));
+check('a toothbrush bought after the loss escapes the 50% cosmetics rate',
+  rep.rows[0].currentValue === rep.rows[0].cost, `cost ${rep.rows[0].cost} → payable ${rep.rows[0].currentValue}`);
+check('an emergency purchase needs no category and no age to be settled',
+  rep.rows[0].resolved === true && rep.rows[0].category === '' && rep.rows[0].ageMonths === null,
+  JSON.stringify(rep.rows[0]));
+check('owned items are still depreciated alongside them',
+  rep.rows[2].deducted === 300 && rep.rows[2].currentValue === 700, JSON.stringify(rep.rows[2]));
+check('the totals count the replacements and keep them out of the deduction',
+  rep.t.replacements === 2 && rep.t.replacementCost === 48 &&
+  rep.t.totalInitial === 1048 && Math.abs(rep.t.deduction - 300) < 1e-9 && rep.t.totalAfter === 748,
+  JSON.stringify({ reps: rep.t.replacements, repCost: rep.t.replacementCost, init: rep.t.totalInitial,
+                   ded: rep.t.deduction, after: rep.t.totalAfter }));
+check('a replacement is never counted as unassessed',
+  rep.t.unresolved === 0 && rep.t.unresolvedCost === 0, JSON.stringify(rep.t));
+
+// The date test that sets the basis.
+const after = await page.evaluate(() => ({
+  dayAfter: twBoughtAfterLoss('2026-06-16', '2026-06-15'),
+  sameDay:  twBoughtAfterLoss('2026-06-15', '2026-06-15'),
+  before:   twBoughtAfterLoss('2026-05-15', '2026-06-15'),
+  noDol:    twBoughtAfterLoss('2026-06-16', ''),
+  junk:     twBoughtAfterLoss('nonsense', '2026-06-15'),
+}));
+check('a purchase after the date of loss is recognised as a replacement',
+  after.dayAfter === true && after.before === false, JSON.stringify(after));
+check('a same-day purchase is treated as owned, for the handler to change',
+  after.sameDay === false, 'same-day should default to owned');
+check('a missing or unreadable date never silently makes something a replacement',
+  after.noDol === false && after.junk === false, JSON.stringify(after));
+
+// Import must set the basis from the dates, with no guesswork.
+const impBasis = await page.evaluate(() => {
+  const caseId = 'tw-delay';
+  CASES = [{ id: caseId, caseNum: 'MAP-1806', patient: 'Delay Patient', dol: '2026-06-15' }];
+  localStorage.setItem('invs_' + caseId, JSON.stringify([
+    // Proof of purchase for a lost item, bought long before the trip.
+    { filename: 'old.pdf', totalEUR: 1000, cur: 'EUR',
+      data: { provider_name: 'Media Markt', currency: 'EUR', purchase_date: '2023-12-15', total: 1000,
+        line_items: [{ description: 'Laptop', category: 'other', total: 1000 }] } },
+    // Emergency toiletries bought two days into the delay.
+    { filename: 'pharmacy.pdf', totalEUR: 23, cur: 'EUR',
+      data: { provider_name: 'Pharmacy', currency: 'EUR', purchase_date: '2026-06-17', total: 23,
+        line_items: [
+          { description: 'Toothpaste and toothbrush', category: 'other', total: 8 },
+          { description: 'Shampoo 400ml', category: 'other', total: 15 },
+        ] } },
+  ]));
+  twImportFromReceipts(caseId);
+  const items = getC(caseId).twItems || [];
+  const r = twCalculate(items);
+  return { items, t: r, prompt: buildTWBlock(caseId), annex: buildTWAnnexHTML(caseId), sheet: buildTWRows(caseId) };
+});
+const laptop = impBasis.items.find(i => i.name === 'Laptop');
+const paste = impBasis.items.find(i => /Toothpaste/.test(i.name));
+const shampoo = impBasis.items.find(i => /Shampoo/.test(i.name));
+check('a receipt predating the loss imports as an owned item to depreciate',
+  laptop && laptop.basis === 'owned' && laptop.ageMonths === 30, JSON.stringify(laptop));
+check('receipts dated after the loss import as paid at cost',
+  paste && paste.basis === 'replacement' && shampoo && shampoo.basis === 'replacement',
+  JSON.stringify([paste, shampoo]));
+check('an emergency purchase is not given a guessed category it does not need',
+  paste && paste.category === '' && paste.guessed === false, JSON.stringify(paste));
+check('the delay purchases are paid in full, not cut by half',
+  Math.abs(impBasis.t.totalAfter - (700 + 8 + 15)) < 1e-9 && Math.abs(impBasis.t.deduction - 300) < 1e-9,
+  `payable ${impBasis.t.totalAfter}, deducted ${impBasis.t.deduction}`);
+check('the evaluation is told which items are settled at cost and why',
+  /SETTLED AT COST/.test(impBasis.prompt) && /bought AFTER the date of loss/.test(impBasis.prompt) &&
+  /LESS WEAR & TEAR: EUR 0\.00/.test(impBasis.prompt), 'prompt does not separate the two bases');
+check('the evaluation is told never to apply a percentage to those items',
+  /never apply a wear & tear percentage to them/.test(impBasis.prompt), 'missing instruction');
+check('the evaluation totals separate the at-cost purchases',
+  /paid AT COST \(2 item\(s\)\): EUR 23\.00/.test(impBasis.prompt),
+  (impBasis.prompt.match(/paid AT COST[^\n]*/) || ['not found'])[0]);
+check('Annex B says how each item is settled',
+  /Settled as/.test(impBasis.annex) && /Bought after loss — at cost/.test(impBasis.annex) &&
+  /Owned — depreciated/.test(impBasis.annex), 'annex does not show the basis');
+const bHead = impBasis.sheet[0], iBasis = bHead.indexOf('Settled as');
+check('the spreadsheet records how each item is settled',
+  iBasis > -1 && impBasis.sheet.some(r => r[iBasis] === 'bought after loss - paid at cost') &&
+  impBasis.sheet.some(r => r[iBasis] === 'owned - depreciated'), bHead.join(' | '));
+
+// Switching the basis by hand must drop the fields that no longer apply.
+const switched = await page.evaluate(() => {
+  const caseId = 'tw-delay';
+  const i = (getC(caseId).twItems || []).findIndex(it => it.name === 'Laptop');
+  twUpdateItem(caseId, i, 'basis', 'replacement');
+  const asRep = (getC(caseId).twItems || [])[i];
+  const rowRep = twCalculate([asRep]).rows[0];
+  twUpdateItem(caseId, i, 'basis', 'owned');
+  return { asRep, rowRep, backToOwned: (getC(caseId).twItems || [])[i] };
+});
+check('switching an item to paid-at-cost clears its age and category',
+  switched.asRep.ageMonths === '' && switched.asRep.category === '', JSON.stringify(switched.asRep));
+check('switched to paid-at-cost, it is settled at full price',
+  switched.rowRep.currentValue === 1000 && switched.rowRep.deducted === 0, JSON.stringify(switched.rowRep));
+// Back to owned, the item must be unassessable until a handler supplies the
+// age and category again — never silently depreciated on stale values.
+const back = await page.evaluate(() => twCalculate([getC('tw-delay').twItems.find(i => i.name === 'Laptop')]).rows[0]);
+check('switching back leaves the item needing a fresh age and category',
+  switched.backToOwned.basis === 'owned' && switched.backToOwned.category === '' &&
+  switched.backToOwned.ageMonths === '' && back.resolved === false && back.currentValue === null,
+  JSON.stringify({ item: switched.backToOwned, resolved: back.resolved, payable: back.currentValue }));
+
 // ── 12. The two annexes stay separate in the saved report ───────
 // Annex B is computed from the rate card, not read off a document, so it must
 // not sit under Annex A's heading or its "every figure read from the
