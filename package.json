@@ -13,7 +13,9 @@
     "test:auth": "node tests/auth/gate-closed.test.mjs && node tests/auth/sign-in.test.mjs",
     "test:fraud": "node tests/fraud/document-fraud.test.mjs",
     "test:tw": "node tests/depreciation/wear-and-tear.test.mjs",
-    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw",
+    "test:wiring": "node tests/wiring/handlers.test.mjs",
+    "test:pdf": "node tests/wiring/save-pdf.test.mjs",
+    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw && npm run test:wiring && npm run test:pdf",
     "test:files": "node tests/files/duplicate-files.test.mjs",
     "test:amounts": "node tests/files/extracted-amounts.test.mjs"
   },
@@ -22,6 +24,7 @@
   },
   "_note": "No \"type\" field on purpose: .github/scripts/check-syntax.js is CommonJS, and the harness files use the .mjs extension so they are ESM regardless.",
   "devDependencies": {
+    "acorn": "^8.14.0",
     "playwright": "^1.49.0"
   }
 }

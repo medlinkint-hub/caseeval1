@@ -5545,9 +5545,10 @@ function buildInvoiceAnnexHTML(caseId, skipTW) {
         invTableHtml += '</div>';
       }
       invTableHtml += '</div>'; // end section wrapper
+    }   // end if(invs.length > 0)
 
   return invTableHtml + _twAnnex;
-}
+}       // end buildInvoiceAnnexHTML
 
 function exportEvalPDF(caseId) {
   var c = getC(caseId || window._currentCaseId);
@@ -5608,7 +5609,6 @@ function exportEvalPDF(caseId) {
   // Every extracted amount, itemised. Shared with the saved evaluation report
   // so both carry identical figures.
   var invTableHtml = buildInvoiceAnnexHTML(caseId || window._currentCaseId);
-  }
 
   var evalText = c.eval || '';
   // Convert markdown-style bold to HTML
