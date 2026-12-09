@@ -45,7 +45,7 @@ jobs:
 
       - name: Install Playwright + Chromium
         run: |
-          npm install --no-save playwright@^1.49.0
+          npm install --no-save playwright@^1.49.0 acorn@^8.14.0
           npx playwright install --with-deps chromium
 
       - name: Auth gate must fail closed and open only for approved members
@@ -67,3 +67,19 @@ jobs:
       # checked later or defended to an insurer.
       - name: Extracted amounts reach the report and the download
         run: npm run test:amounts
+
+      # Wear & tear. Every figure here is money: a band boundary off by one
+      # month, a category guessed wrongly, or an emergency purchase
+      # depreciated all change what HWA pays.
+      - name: Wear & tear depreciation calculator
+        run: npm run test:tw
+
+      # A function nested inside another parses cleanly and throws nothing at
+      # load; the button simply does nothing when clicked. That is how Save
+      # PDF stayed broken, so every inline handler is now checked against what
+      # actually reaches global scope.
+      - name: Every button is wired to a function that exists
+        run: npm run test:wiring
+
+      - name: Save PDF produces the evaluation and its annexes
+        run: npm run test:pdf
