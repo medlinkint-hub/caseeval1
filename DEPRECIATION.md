@@ -26,36 +26,70 @@ Open a case → the **⚖ Wear & Tear / Depreciation** card, under Financial.
 Set the case's **Date of Loss** before importing — every age is measured
 against it. Without it, ages are left blank for you to type in months.
 
-## Two bases: depreciate, or pay at cost
+## Three bases: depreciate, pay at cost, or decide
 
-Not every item on a baggage claim is depreciated, and getting this wrong
-under-pays the claimant. Each item is settled one of two ways:
+Not every item on a baggage claim is depreciated, and not everything bought
+after the loss is payable. Each item is settled one of three ways:
 
 | Settled as | What it is | How it is paid |
 |---|---|---|
 | **Owned — depreciate** | something the claimant owned and lost or had damaged | its depreciated value, per the rate card |
-| **Bought after loss — at cost** | an immediate necessity bought *because* the baggage was lost or delayed | **at its purchase price, nothing deducted** |
+| **Emergency necessity — at cost** | an *immediate necessity* bought because the baggage was delayed or lost | **at purchase price, nothing deducted** |
+| **After loss — necessity?** | bought after the loss but not shown to be an immediate necessity | **nothing, until a handler rules on it** |
 
-Delayed-baggage cover pays "the cost of immediate necessities purchased". On a
-**delay** claim most or all of the receipts are those emergency purchases —
-brand new, bought days ago — so depreciating them is simply wrong. Under the
-supplied card a toothbrush bought yesterday would otherwise attract the
-Cosmetics 0–1 month rate of **50%**. That is the trap this prevents.
+### Why three and not two
 
-**The basis is set from the dates, not guessed.** An item bought *after* the
-date of loss cannot be one that was lost, so **Import items from receipts**
-marks it *paid at cost* automatically, and asks for no age and no category for
-it. An item bought on or before the date of loss imports as *owned* and is
-depreciated. A purchase on the **same day** as the loss defaults to *owned* —
-it is genuinely ambiguous, so the handler decides. Change any item with the
-**Settled as** dropdown; switching to *paid at cost* clears the age and
-category, and switching back asks for them again rather than reusing stale
-values.
+Delayed-baggage cover pays **"the cost of immediate necessities purchased or
+hired"** — not everything bought after the bag went missing. Two different
+errors are possible, and the app guards both:
 
-The totals, the evaluation, Annex B and the spreadsheet all keep the two apart
-and never mix them in one subtotal. The evaluation is told explicitly never to
-apply a percentage to an at-cost item, and to state which benefit and
-sub-limit those purchases fall under.
+- **Depreciating a necessity.** On a delay claim most receipts are emergency
+  purchases made days ago. Under the supplied card a toothbrush bought
+  yesterday would attract the Cosmetics 0–1 month rate of **50%**.
+- **Paying everything bought after the loss.** A perfume, a watch, a camera,
+  alcohol or a souvenir bought during the delay is **not** an immediate
+  necessity and is not payable under this benefit at all.
+
+### How the basis is decided
+
+**From the dates, then the necessity test — never from a guess about value.**
+
+1. Bought **on or before** the date of loss → *owned*, depreciated as normal.
+2. Bought **after** the date of loss → the necessity test runs on the item
+   description. Basic toiletries, basic replacement clothing, a charger and
+   prescribed medicines come in as *emergency necessity*. **Anything it does
+   not recognise is held as "necessity?"** — not paid, not depreciated, and
+   waiting on a handler. Conservative on purpose: assuming payment would
+   over-pay, and assuming depreciation would under-pay.
+3. Bought on the **same day** as the loss → *owned*, because that one is
+   genuinely ambiguous and belongs to the handler.
+
+Change any item with the **Settled as** dropdown. Switching away from *owned*
+clears the age and category; switching back asks for them again rather than
+depreciating on stale values.
+
+### Three limits the evaluation is made to apply
+
+The necessities benefit is narrow, and these are easy to miss:
+
+- **Its own sub-limit**, far smaller than the baggage sum insured (in the
+  Lloyd's wording checked: £150/300/450, against £750 per item and £5,000
+  total for baggage).
+- **The waiting period** — commonly the baggage must be delayed **more than
+  12 hours** from arrival at the outward destination, evidenced by the
+  carrier's PIR or delay report, and many wordings cover the outward journey
+  only. If it was not met, the necessities are not payable at all.
+- **The offset rule.** Standard wording provides that *"any amounts paid,
+  other than hire charges, shall be deducted from the total of any claim
+  payable under this section if the baggage proves to be permanently lost"*.
+  So necessities already paid on a delay must come **off** any later
+  lost-baggage settlement on the same claim. The evaluation is told to check
+  this every time, so the same loss is not paid twice.
+
+The evaluation is also told to test each necessity for **proportionality** — a
+high-value "necessity" bought during a short delay is not reasonable — and
+never to combine the three bases in one subtotal, since they are different
+benefits with different limits.
 
 ## Both amounts, every time
 
@@ -203,7 +237,7 @@ different line, which could duplicate one item and skip another.
 npm run test:tw
 ```
 
-109 checks. The ones worth knowing about:
+122 checks. The ones worth knowing about:
 
 - The rate table is compared cell by cell against a second, independent
   transcription of the sheet, so a future edit cannot quietly drift from it.
@@ -223,8 +257,13 @@ npm run test:tw
   spreadsheet.
 - Each spreadsheet total is proved to sit under its own column, so inserting a
   column cannot misalign them.
-- A purchase dated after the loss is proved to be paid at full cost and to
+- A necessity dated after the loss is proved to be paid at full cost and to
   escape the 50% cosmetics rate; removing that logic fails eight checks.
+- A perfume, watch, camera, alcohol or souvenir bought during the delay is
+  proved to be neither paid at cost nor depreciated, but held for a decision;
+  bypassing the necessity test fails seven checks.
+- The standing rules are checked to still carry the necessities-only rule, the
+  offset rule and the waiting period — none of which any UI assertion reaches.
 - A same-day purchase is proved to default to *owned*, so the behaviour at
   that ambiguous boundary is deliberate rather than accidental.
 - Switching an item back to *owned* is proved to leave it unassessable until

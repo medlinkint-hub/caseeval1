@@ -392,35 +392,71 @@ check('each total sits under its own column, not a neighbouring one',
   tFull && tFull[iFull] === '1300.00' && tDed && tDed[iDed] === '300.00' && tPay && tPay[iPay] === '700.00',
   JSON.stringify({ full: tFull && tFull[iFull], ded: tDed && tDed[iDed], pay: tPay && tPay[iPay] }));
 
-// ── 11c. Items bought BECAUSE the bag was lost are paid at cost ─
-// The trap: on a delay claim the receipts are emergency purchases made days
-// ago. Under the supplied card a toothbrush bought yesterday would attract
-// the Cosmetics 0-1 month rate of 50%. A replacement takes no rate at all.
+// ── 11c. Three bases: depreciate, pay at cost, or decide ───────
+// Two traps. Depreciating an emergency purchase (a toothbrush bought
+// yesterday would take the Cosmetics 0-1 month rate of 50%), and paying
+// everything bought after the loss when the benefit covers IMMEDIATE
+// NECESSITIES only.
 const rep = await page.evaluate(() => {
   const r = twCalculate([
-    { name: 'Toothpaste', cost: 8, basis: 'replacement', purchaseDate: '2026-06-17' },
-    { name: 'Emergency shirt', cost: 40, basis: 'replacement', purchaseDate: '2026-06-17' },
+    { name: 'Toothpaste', cost: 8, basis: 'necessity', purchaseDate: '2026-06-17' },
+    { name: 'Emergency shirt', cost: 40, basis: 'necessity', purchaseDate: '2026-06-17' },
+    { name: 'Designer handbag', cost: 900, basis: 'review', purchaseDate: '2026-06-17' },
     { name: 'Lost laptop', cost: 1000, ageMonths: 30, category: 'Electronic Equipment', basis: 'owned' },
   ]);
-  return { rows: r.rows, t: r };
+  return { rows: r.rows, t: r, legacy: twBasisOf({ basis: 'replacement' }) };
 });
-check('an emergency purchase is paid at its full cost, with nothing deducted',
+check('an emergency necessity is paid at its full cost, with nothing deducted',
   rep.rows[0].currentValue === 8 && rep.rows[0].deducted === 0 && rep.rows[0].rate === 0,
   JSON.stringify({ payable: rep.rows[0].currentValue, deducted: rep.rows[0].deducted }));
 check('a toothbrush bought after the loss escapes the 50% cosmetics rate',
   rep.rows[0].currentValue === rep.rows[0].cost, `cost ${rep.rows[0].cost} → payable ${rep.rows[0].currentValue}`);
-check('an emergency purchase needs no category and no age to be settled',
+check('an emergency necessity needs no category and no age to be settled',
   rep.rows[0].resolved === true && rep.rows[0].category === '' && rep.rows[0].ageMonths === null,
   JSON.stringify(rep.rows[0]));
+check('a luxury bought during the delay is NOT paid at cost',
+  rep.rows[2].currentValue === null && rep.rows[2].resolved === false &&
+  rep.rows[2].reason === 'necessity-not-established', JSON.stringify(rep.rows[2]));
+check('nor is it depreciated instead',
+  rep.rows[2].rate === null && rep.rows[2].deducted === null, JSON.stringify(rep.rows[2]));
 check('owned items are still depreciated alongside them',
-  rep.rows[2].deducted === 300 && rep.rows[2].currentValue === 700, JSON.stringify(rep.rows[2]));
-check('the totals count the replacements and keep them out of the deduction',
-  rep.t.replacements === 2 && rep.t.replacementCost === 48 &&
-  rep.t.totalInitial === 1048 && Math.abs(rep.t.deduction - 300) < 1e-9 && rep.t.totalAfter === 748,
-  JSON.stringify({ reps: rep.t.replacements, repCost: rep.t.replacementCost, init: rep.t.totalInitial,
+  rep.rows[3].deducted === 300 && rep.rows[3].currentValue === 700, JSON.stringify(rep.rows[3]));
+check('the totals keep necessities, undecided purchases and owned items apart',
+  rep.t.necessities === 2 && rep.t.necessityCost === 48 &&
+  rep.t.pendingNecessity === 1 && rep.t.pendingNecessityCost === 900 &&
+  rep.t.totalInitial === 1948 && Math.abs(rep.t.deduction - 300) < 1e-9 && rep.t.totalAfter === 748,
+  JSON.stringify({ nec: rep.t.necessities, necCost: rep.t.necessityCost, pend: rep.t.pendingNecessity,
+                   pendCost: rep.t.pendingNecessityCost, init: rep.t.totalInitial,
                    ded: rep.t.deduction, after: rep.t.totalAfter }));
-check('a replacement is never counted as unassessed',
+check('an undecided purchase adds nothing to the wear & tear deduction',
+  Math.abs(rep.t.deduction - 300) < 1e-9, String(rep.t.deduction));
+check('a necessity is never counted as unassessed',
   rep.t.unresolved === 0 && rep.t.unresolvedCost === 0, JSON.stringify(rep.t));
+check('items saved under the earlier name still settle at cost',
+  rep.legacy === 'necessity', String(rep.legacy));
+
+// The necessity test itself.
+const nec = await page.evaluate(() => ({
+  toothbrush: twNecessityGuess('Toothbrush and toothpaste'),
+  socks:      twNecessityGuess('Cotton socks 3 pack'),
+  charger:    twNecessityGuess('USB-C phone charger'),
+  meds:       twNecessityGuess('Pharmacy - paracetamol'),
+  shirt:      twNecessityGuess('Plain cotton shirt'),
+  perfume:    twNecessityGuess('Chanel eau de parfum 50ml'),
+  watch:      twNecessityGuess('Rolex Submariner'),
+  camera:     twNecessityGuess('Sony mirrorless camera'),
+  wine:       twNecessityGuess('Duty free whisky'),
+  souvenir:   twNecessityGuess('Souvenir fridge magnet'),
+  blank:      twNecessityGuess(''),
+}));
+check('basic toiletries, clothing, a charger and medicines count as necessities',
+  nec.toothbrush === 'necessity' && nec.socks === 'necessity' && nec.charger === 'necessity' &&
+  nec.meds === 'necessity' && nec.shirt === 'necessity', JSON.stringify(nec));
+check('a perfume, a watch, a camera, alcohol or a souvenir does not',
+  nec.perfume === 'review' && nec.watch === 'review' && nec.camera === 'review' &&
+  nec.wine === 'review' && nec.souvenir === 'review', JSON.stringify(nec));
+check('an unrecognisable purchase is left for a handler, not assumed payable',
+  nec.blank === 'review', String(nec.blank));
 
 // The date test that sets the basis.
 const after = await page.evaluate(() => ({
@@ -430,14 +466,14 @@ const after = await page.evaluate(() => ({
   noDol:    twBoughtAfterLoss('2026-06-16', ''),
   junk:     twBoughtAfterLoss('nonsense', '2026-06-15'),
 }));
-check('a purchase after the date of loss is recognised as a replacement',
+check('a purchase after the date of loss is recognised as made because of it',
   after.dayAfter === true && after.before === false, JSON.stringify(after));
 check('a same-day purchase is treated as owned, for the handler to change',
   after.sameDay === false, 'same-day should default to owned');
-check('a missing or unreadable date never silently makes something a replacement',
+check('a missing or unreadable date never silently changes the basis',
   after.noDol === false && after.junk === false, JSON.stringify(after));
 
-// Import must set the basis from the dates, with no guesswork.
+// Import must set all three from the dates and the necessity test.
 const impBasis = await page.evaluate(() => {
   const caseId = 'tw-delay';
   CASES = [{ id: caseId, caseNum: 'MAP-1806', patient: 'Delay Patient', dol: '2026-06-15' }];
@@ -446,12 +482,13 @@ const impBasis = await page.evaluate(() => {
     { filename: 'old.pdf', totalEUR: 1000, cur: 'EUR',
       data: { provider_name: 'Media Markt', currency: 'EUR', purchase_date: '2023-12-15', total: 1000,
         line_items: [{ description: 'Laptop', category: 'other', total: 1000 }] } },
-    // Emergency toiletries bought two days into the delay.
-    { filename: 'pharmacy.pdf', totalEUR: 23, cur: 'EUR',
-      data: { provider_name: 'Pharmacy', currency: 'EUR', purchase_date: '2026-06-17', total: 23,
+    // Bought two days into the delay: two necessities and one that is not.
+    { filename: 'delay.pdf', totalEUR: 323, cur: 'EUR',
+      data: { provider_name: 'Airport shops', currency: 'EUR', purchase_date: '2026-06-17', total: 323,
         line_items: [
           { description: 'Toothpaste and toothbrush', category: 'other', total: 8 },
           { description: 'Shampoo 400ml', category: 'other', total: 15 },
+          { description: 'Chanel eau de parfum 50ml', category: 'other', total: 300 },
         ] } },
   ]));
   twImportFromReceipts(caseId);
@@ -461,38 +498,55 @@ const impBasis = await page.evaluate(() => {
 });
 const laptop = impBasis.items.find(i => i.name === 'Laptop');
 const paste = impBasis.items.find(i => /Toothpaste/.test(i.name));
-const shampoo = impBasis.items.find(i => /Shampoo/.test(i.name));
+const perfumeBuy = impBasis.items.find(i => /parfum/.test(i.name));
 check('a receipt predating the loss imports as an owned item to depreciate',
   laptop && laptop.basis === 'owned' && laptop.ageMonths === 30, JSON.stringify(laptop));
-check('receipts dated after the loss import as paid at cost',
-  paste && paste.basis === 'replacement' && shampoo && shampoo.basis === 'replacement',
-  JSON.stringify([paste, shampoo]));
+check('a necessity bought after the loss imports as paid at cost',
+  paste && paste.basis === 'necessity', JSON.stringify(paste));
+check('a perfume bought after the loss imports for a necessity decision, not payment',
+  perfumeBuy && perfumeBuy.basis === 'review', JSON.stringify(perfumeBuy));
 check('an emergency purchase is not given a guessed category it does not need',
   paste && paste.category === '' && paste.guessed === false, JSON.stringify(paste));
-check('the delay purchases are paid in full, not cut by half',
-  Math.abs(impBasis.t.totalAfter - (700 + 8 + 15)) < 1e-9 && Math.abs(impBasis.t.deduction - 300) < 1e-9,
-  `payable ${impBasis.t.totalAfter}, deducted ${impBasis.t.deduction}`);
-check('the evaluation is told which items are settled at cost and why',
-  /SETTLED AT COST/.test(impBasis.prompt) && /bought AFTER the date of loss/.test(impBasis.prompt) &&
-  /LESS WEAR & TEAR: EUR 0\.00/.test(impBasis.prompt), 'prompt does not separate the two bases');
-check('the evaluation is told never to apply a percentage to those items',
-  /never apply a wear & tear percentage to them/.test(impBasis.prompt), 'missing instruction');
-check('the evaluation totals separate the at-cost purchases',
-  /paid AT COST \(2 item\(s\)\): EUR 23\.00/.test(impBasis.prompt),
-  (impBasis.prompt.match(/paid AT COST[^\n]*/) || ['not found'])[0]);
+check('the real necessities are paid in full and the perfume is held back',
+  Math.abs(impBasis.t.totalAfter - (700 + 8 + 15)) < 1e-9 &&
+  Math.abs(impBasis.t.deduction - 300) < 1e-9 && impBasis.t.pendingNecessityCost === 300,
+  `payable ${impBasis.t.totalAfter}, deducted ${impBasis.t.deduction}, held ${impBasis.t.pendingNecessityCost}`);
+check('the evaluation is told which items are necessities settled at cost',
+  /IMMEDIATE NECESSITY, SETTLED AT COST/.test(impBasis.prompt) &&
+  /LESS WEAR & TEAR: EUR 0\.00/.test(impBasis.prompt), 'prompt does not separate the bases');
+check('the evaluation is told to rule on the purchases that are not necessities',
+  /NECESSITY NOT ESTABLISHED/.test(impBasis.prompt) &&
+  /exclude it with a reason/.test(impBasis.prompt) &&
+  /PAYABLE: nil until the necessity question is decided/.test(impBasis.prompt), 'missing instruction');
+check('the evaluation is told never to depreciate an at-cost item',
+  /NEVER depreciated/.test(impBasis.prompt), 'missing instruction');
+check('the evaluation is told to apply the delayed-baggage sub-limit',
+  /OWN sub-limit/.test(impBasis.prompt) && /subject to the delayed-baggage sub-limit/.test(impBasis.prompt),
+  'sub-limit not mentioned');
+check('the evaluation is warned about the offset rule, so the loss is not paid twice',
+  /OFFSET RULE/.test(impBasis.prompt) && /permanently lost/.test(impBasis.prompt) &&
+  /not paid twice/.test(impBasis.prompt), 'offset rule missing');
+check('the evaluation is told to check the delay met the waiting period',
+  /waiting period/.test(impBasis.prompt) && /12 hours/.test(impBasis.prompt), 'waiting period missing');
+check('the evaluation totals separate necessities from undecided purchases',
+  /IMMEDIATE NECESSITIES paid AT COST \(2 item\(s\)\): EUR 23\.00/.test(impBasis.prompt) &&
+  /NECESSITY NOT ESTABLISHED \(1 item\(s\)\): EUR 300\.00/.test(impBasis.prompt),
+  (impBasis.prompt.match(/Of which[^\n]*/g) || ['not found']).join(' // '));
 check('Annex B says how each item is settled',
-  /Settled as/.test(impBasis.annex) && /Bought after loss — at cost/.test(impBasis.annex) &&
-  /Owned — depreciated/.test(impBasis.annex), 'annex does not show the basis');
+  /Settled as/.test(impBasis.annex) && /immediate necessity - paid at cost/.test(impBasis.annex) &&
+  /necessity NOT established/.test(impBasis.annex) && /owned - depreciated/.test(impBasis.annex),
+  'annex does not show all three bases');
 const bHead = impBasis.sheet[0], iBasis = bHead.indexOf('Settled as');
 check('the spreadsheet records how each item is settled',
-  iBasis > -1 && impBasis.sheet.some(r => r[iBasis] === 'bought after loss - paid at cost') &&
+  iBasis > -1 && impBasis.sheet.some(r => r[iBasis] === 'immediate necessity - paid at cost') &&
+  impBasis.sheet.some(r => r[iBasis] === 'bought after loss - necessity NOT established') &&
   impBasis.sheet.some(r => r[iBasis] === 'owned - depreciated'), bHead.join(' | '));
 
 // Switching the basis by hand must drop the fields that no longer apply.
 const switched = await page.evaluate(() => {
   const caseId = 'tw-delay';
   const i = (getC(caseId).twItems || []).findIndex(it => it.name === 'Laptop');
-  twUpdateItem(caseId, i, 'basis', 'replacement');
+  twUpdateItem(caseId, i, 'basis', 'necessity');
   const asRep = (getC(caseId).twItems || [])[i];
   const rowRep = twCalculate([asRep]).rows[0];
   twUpdateItem(caseId, i, 'basis', 'owned');
@@ -502,8 +556,6 @@ check('switching an item to paid-at-cost clears its age and category',
   switched.asRep.ageMonths === '' && switched.asRep.category === '', JSON.stringify(switched.asRep));
 check('switched to paid-at-cost, it is settled at full price',
   switched.rowRep.currentValue === 1000 && switched.rowRep.deducted === 0, JSON.stringify(switched.rowRep));
-// Back to owned, the item must be unassessable until a handler supplies the
-// age and category again — never silently depreciated on stale values.
 const back = await page.evaluate(() => twCalculate([getC('tw-delay').twItems.find(i => i.name === 'Laptop')]).rows[0]);
 check('switching back leaves the item needing a fresh age and category',
   switched.backToOwned.basis === 'owned' && switched.backToOwned.category === '' &&
@@ -615,6 +667,16 @@ const consumers = [
   ['the Excel export', /buildTWRows\(caseId\)/],
   ['the case panel', /renderTWPanel\(c\)/],
 ];
+// The standing evaluation rules, which no UI assertion can reach.
+const rules = [
+  ['necessities-only rule (8a)', /8a\. DELAYED BAGGAGE — NECESSITIES ONLY/],
+  ['the offset rule', /shall be deducted from the total of any claim payable under this section/],
+  ['the waiting period', /delayed more than 12 hours from arrival/],
+  ['output section 9b', /9b\. WEAR AND TEAR \/ DEPRECIATION/],
+];
+const missingRules = rules.filter(([, re]) => !re.test(src)).map(([n]) => n);
+check('the standing evaluation rules carry the necessities, offset and waiting-period tests',
+  missingRules.length === 0, 'missing: ' + missingRules.join(', '));
 const unwired = consumers.filter(([, re]) => !re.test(src)).map(([name]) => name);
 check('the figures reach the evaluation, the chat, the report, the PDF and Excel',
   unwired.length === 0, 'not wired into: ' + unwired.join(', '));

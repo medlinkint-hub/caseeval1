@@ -1964,7 +1964,9 @@ For travel insurance claims, additionally assess:
 
 7. TERRORISM / POLITICAL RISK: Passive victims covered under modern policies. Active participation excluded. Check FCO/government travel warnings — travel to areas with active warnings may void coverage.
 
-8. BAGGAGE AND PERSONAL EFFECTS — WEAR AND TEAR: Never apply wear and tear to an item bought AFTER the date of loss. Those are immediate necessities purchased because the baggage was lost or delayed, and delayed-baggage cover pays "the cost of immediate necessities purchased" — i.e. at their purchase price, subject only to that benefit's own sub-limit and any excess. Depreciation applies ONLY to the belongings the claimant already owned and lost or had damaged. On a delay claim most or all of the receipts are replacement purchases, so check each receipt's date against the date of loss before any deduction is considered. Most policies indemnify lost, stolen or damaged belongings at their value AT THE DATE OF LOSS, not at what they cost new, so each such item is written down for age. Where a WEAR & TEAR / DEPRECIATION block appears in the case data, it has already been computed from HWA's rate card: use its per-item percentages and depreciated values exactly as given and do not recalculate them. Settle at the depreciated value unless the policy is expressly new-for-old or waives wear and tear, in which case say so and settle at cost. Never apply a percentage to an item the block marks as not assessable — put it in PENDING INFORMATION instead. The wear and tear deduction is separate from, and applied before, the policy deductible/excess and any co-payment.
+8. BAGGAGE AND PERSONAL EFFECTS — WEAR AND TEAR: Never apply wear and tear to an item bought AFTER the date of loss. Depreciation applies ONLY to the belongings the claimant already owned and lost or had damaged, so check each receipt's date against the date of loss before any deduction is considered. On a delay claim most or all of the receipts are purchases made because of the delay.
+
+8a. DELAYED BAGGAGE — NECESSITIES ONLY: delayed-baggage cover pays "the cost of immediate necessities purchased or hired", NOT everything bought after the loss. Only what the insured genuinely could not do without for the period of the delay qualifies: basic toiletries, basic replacement clothing, a charger, prescribed medicines. A perfume, cosmetics, jewellery, a watch, a handbag, a camera, alcohol, souvenirs or any luxury or discretionary purchase is NOT an immediate necessity and is not payable under this benefit — exclude it with a reason rather than depreciating it. Necessities are paid AT COST, never depreciated. Three further limits apply and must each be addressed: (i) the benefit's OWN sub-limit, which is far smaller than the baggage sum insured; (ii) the waiting period — commonly the baggage must be delayed more than 12 hours from arrival at the outward destination, evidenced by the carrier's PIR or delay report, and many wordings cover the outward journey only; (iii) THE OFFSET RULE — standard wording provides that "any amounts paid, other than hire charges, shall be deducted from the total of any claim payable under this section if the baggage proves to be permanently lost", so necessities already paid on a delay must be deducted from any later lost-baggage settlement on the same claim. Always check whether necessities have already been paid before settling the loss, so the same loss is not paid twice. Test each necessity for proportionality too: a high-value "necessity" bought during a short delay is not reasonable and should be queried or limited. Most policies indemnify lost, stolen or damaged belongings at their value AT THE DATE OF LOSS, not at what they cost new, so each such item is written down for age. Where a WEAR & TEAR / DEPRECIATION block appears in the case data, it has already been computed from HWA's rate card: use its per-item percentages and depreciated values exactly as given and do not recalculate them. Settle at the depreciated value unless the policy is expressly new-for-old or waives wear and tear, in which case say so and settle at cost. Never apply a percentage to an item the block marks as not assessable — put it in PENDING INFORMATION instead. The wear and tear deduction is separate from, and applied before, the policy deductible/excess and any co-payment.
 
 ═══════════════════════════════════════════════
 SECTION VI — MANDATORY 13-SECTION OUTPUT
@@ -2066,7 +2068,8 @@ MANDATORY FINANCIAL CALCULATION:
 
 9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
 Include this section whenever a WEAR & TEAR / DEPRECIATION block appears in the case data; otherwise write "Not applicable - no personal-effects items listed" and move on.
-- Separate the two bases before anything else. Items the data marks SETTLED AT COST were bought after the date of loss and are paid at their purchase price with NO deduction; say so explicitly and state which benefit and sub-limit they fall under. Items the claimant owned and lost are paid at their depreciated value. Never mix the two in one subtotal.
+- Separate the bases before anything else, and never mix them in one subtotal. (a) Items marked IMMEDIATE NECESSITY, SETTLED AT COST were bought after the date of loss and are paid at purchase price with NO deduction — say so, and state the delayed-baggage sub-limit, the excess and whether the waiting period was met. (b) Items marked NECESSITY NOT ESTABLISHED were bought after the loss but are not shown to be immediate necessities: rule on each one, paying it at cost within the sub-limit if it is, or excluding it with a reason if it is not, and never depreciating it. (c) Items the claimant owned and lost are paid at their depreciated value.
+- State whether necessities have already been paid on this claim, and if the baggage is now permanently lost, apply the offset rule and deduct them from the lost-baggage settlement so the same loss is not paid twice.
 - Reproduce the per-item table exactly as computed, and for EVERY item give BOTH amounts side by side: the FULL PURCHASE PRICE before any deduction, the WEAR AND TEAR AMOUNT deducted in euros, and the PAYABLE figure after it - never only the end figure. Columns: item, purchase date, age in months, category, age band, wear and tear percentage, full price, wear and tear deducted, payable. Do not recompute a band or a percentage.
 - State the three totals the same way: the total full price of all listed items, the total wear and tear deducted, and the total payable after it. Anyone reading the evaluation must be able to see what came off what without doing any arithmetic.
 - State the total initial cost, the value after wear and tear, and the wear and tear deduction. Call it the wear and tear deduction, never "deductible", so it is not confused with the policy excess.
@@ -12950,29 +12953,50 @@ function twAgeMonths(purchaseDate, lossDate) {
   return Math.round((months + frac) * 100) / 100;
 }
 
-// Two kinds of item, settled differently:
+// Three ways an item is settled, and they are not interchangeable:
 //
-//   'owned'       an item the claimant owned and lost or had damaged. Paid at
-//                 its depreciated value - the rate card applies.
-//   'replacement' an immediate necessity bought BECAUSE the baggage was lost
-//                 or delayed. Delayed-baggage cover pays "the cost of
-//                 immediate necessities purchased", so it is paid AT COST.
+//   'owned'      an item the claimant owned and lost or had damaged. Paid at
+//                its depreciated value - the rate card applies.
+//   'necessity'  an IMMEDIATE NECESSITY bought or hired because the baggage
+//                was delayed or lost. Paid AT COST, no depreciation.
+//   'review'     bought after the loss, but NOT established as an immediate
+//                necessity. Not payable until a handler decides - neither
+//                depreciated nor paid.
 //
-// Depreciating a replacement is the trap this guards against: on a delay claim
-// the receipts are emergency purchases made days ago, and under the supplied
-// card a toothbrush bought yesterday would attract the Cosmetics 0-1 month
-// rate of 50%. A replacement therefore needs no age and no category, and
-// never shows a deduction.
+// Two traps this guards against. First, depreciating a necessity: on a delay
+// claim the receipts are emergency purchases made days ago, and under the
+// supplied card a toothbrush bought yesterday would attract the Cosmetics
+// 0-1 month rate of 50%. Second, paying everything bought after the loss:
+// the delayed-baggage benefit covers "the cost of immediate necessities
+// purchased or hired", so a luxury purchase made during the delay is not
+// payable under it at all, and its own sub-limit is far smaller than the
+// baggage limit.
 //
 // items: [{name, cost, ageMonths, category, basis}]
 function twBasisOf(it) {
-  return (it && it.basis === 'replacement') ? 'replacement' : 'owned';
+  var b = it && it.basis;
+  if(b === 'replacement') return 'necessity';   // earlier name for the same thing
+  return (b === 'necessity' || b === 'review') ? b : 'owned';
+}
+var TW_BASES = [
+  { value: 'owned',     label: 'Owned — depreciate',          short: 'owned - depreciated' },
+  { value: 'necessity', label: 'Emergency necessity — at cost', short: 'immediate necessity - paid at cost' },
+  { value: 'review',    label: 'After loss — necessity?',      short: 'bought after loss - necessity NOT established' }
+];
+function twBasisLabel(basis) {
+  for(var i = 0; i < TW_BASES.length; i++) if(TW_BASES[i].value === basis) return TW_BASES[i].label;
+  return basis;
+}
+function twBasisShort(basis) {
+  for(var i = 0; i < TW_BASES.length; i++) if(TW_BASES[i].value === basis) return TW_BASES[i].short;
+  return basis;
 }
 
 function twCalculate(items) {
   var rates = getTWRates();          // read once, not per item
   var rows = [], totalInitial = 0, totalAfter = 0;
-  var unresolved = 0, unresolvedCost = 0, replacements = 0, replacementCost = 0;
+  var unresolved = 0, unresolvedCost = 0;
+  var necessities = 0, necessityCost = 0, pending = 0, pendingCost = 0;
 
   (items || []).forEach(function(it) {
     var cost = parseFloat(it && it.cost);
@@ -12986,17 +13010,24 @@ function twCalculate(items) {
       purchaseDate: (it && it.purchaseDate) || '',
       cost: cost,
       source: (it && it.source) || '',
-      guessed: !!(it && it.guessed)
+      guessed: !!(it && it.guessed),
+      reason: ''
     };
 
-    if(basis === 'replacement') {
+    if(basis === 'necessity') {
       // Paid at cost. No rate, no band, nothing deducted.
       row.band = 'paid at cost';
-      row.rate = 0;
-      row.deducted = 0;
-      row.currentValue = cost;
-      row.resolved = true;
-      replacements++; replacementCost += cost;
+      row.rate = 0; row.deducted = 0; row.currentValue = cost; row.resolved = true;
+      necessities++; necessityCost += cost;
+    } else if(basis === 'review') {
+      // Bought after the loss but not shown to be an immediate necessity, so
+      // it is not payable under the delayed-baggage benefit and is not an
+      // owned item to depreciate either. It stays out of every total until a
+      // handler decides, and is never valued at zero by default.
+      row.band = 'necessity not established';
+      row.rate = null; row.deducted = null; row.currentValue = null; row.resolved = false;
+      row.reason = 'necessity-not-established';
+      pending++; pendingCost += cost;
     } else {
       var rate = twRateFor(row.category, row.ageMonths, rates);
       var b = twBandIndex(row.ageMonths);
@@ -13005,7 +13036,10 @@ function twCalculate(items) {
       row.resolved = rate !== null;
       row.deducted = row.resolved ? cost * rate : null;
       row.currentValue = row.resolved ? cost * (1 - rate) : null;
-      if(!row.resolved) { unresolved++; unresolvedCost += cost; }
+      if(!row.resolved) {
+        row.reason = row.category ? 'needs-age' : 'needs-category';
+        unresolved++; unresolvedCost += cost;
+      }
     }
 
     totalInitial += cost;
@@ -13019,28 +13053,61 @@ function twCalculate(items) {
     // Only resolved items contribute. An unresolved item is never silently
     // treated as worth nothing, nor as worth its full price.
     totalAfter: totalAfter,
-    resolvedInitial: totalInitial - unresolvedCost,
+    resolvedInitial: totalInitial - unresolvedCost - pendingCost,
     // The deduction is the sum of cost x rate over items actually depreciated.
     // The workbook's M5-M6 instead counts an uncategorised item's whole cost as
     // depreciation, because its Current Value cell is blank; that would show a
     // 100% write-down on an item nobody has assessed.
-    deduction: totalInitial - totalAfter - unresolvedCost,
+    deduction: totalInitial - totalAfter - unresolvedCost - pendingCost,
     unresolved: unresolved,
     unresolvedCost: unresolvedCost,
-    replacements: replacements,
-    replacementCost: replacementCost
+    necessities: necessities,
+    necessityCost: necessityCost,
+    pendingNecessity: pending,
+    pendingNecessityCost: pendingCost
   };
 }
 
 // An item bought AFTER the date of loss cannot be one that was lost, so it is
-// an emergency replacement. This is the one signal precise enough to default
-// the basis from, rather than guessing from the description.
+// a purchase made because of the loss. This is the one signal precise enough
+// to default the basis from, rather than guessing from the description.
 function twBoughtAfterLoss(purchaseDate, lossDate) {
   if(!purchaseDate || !lossDate) return false;
   var p = new Date(purchaseDate), l = new Date(lossDate);
   if(isNaN(p.getTime()) || isNaN(l.getTime())) return false;
   return Date.UTC(p.getUTCFullYear(), p.getUTCMonth(), p.getUTCDate())
        > Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate());
+}
+
+// Is a purchase made after the loss an IMMEDIATE NECESSITY? Only the things a
+// person cannot do without for a day or two qualify: basic toiletries, basic
+// replacement clothing, a charger, prescribed medicines. Anything else - a
+// perfume, a watch, a handbag, a camera, alcohol, a souvenir - is left for a
+// handler to decide rather than assumed payable, because the benefit covers
+// necessities only and its sub-limit is small.
+var TW_NECESSITY_WORDS = [
+  // toiletries and hygiene
+  'toothbrush','toothpaste','dental floss','mouthwash','shampoo','conditioner','soap','shower gel',
+  'body wash','deodorant','antiperspirant','razor','shaving','shave gel','sanitary','tampon','panty liner',
+  'nappy','nappies','diaper','baby formula','baby food','wipes','comb','hairbrush','toiletr','hygiene',
+  'towel','tissue','toilet paper','contact lens solution','lens solution','sunscreen','sun cream','suncream',
+  'moisturis','moisturiz','hand cream','lip balm','plaster','band aid','bandage',
+  // basic replacement clothing
+  'underwear','undershirt','socks','briefs','boxer','bra','vest','t-shirt','tshirt','shirt','blouse',
+  'trouser','pant','jean','short','skirt','dress','pyjama','pajama','nightwear','nightdress','sleepwear',
+  'jumper','sweater','fleece','jacket','coat','shoe','sandal','trainer','sneaker','slipper','flip flop','tights',
+  // other immediate needs
+  'charger','charging cable','power adapter','plug adapter','travel adapter','sim card',
+  'prescription','medication','medicine','pharmacy','painkiller','paracetamol','ibuprofen','insulin','inhaler',
+  'laundry','detergent','washing powder','suitcase','luggage','bag'
+];
+function twNecessityGuess(desc) {
+  var t = String(desc || '').toLowerCase();
+  if(!t.trim()) return 'review';
+  for(var i = 0; i < TW_NECESSITY_WORDS.length; i++) {
+    if(t.indexOf(TW_NECESSITY_WORDS[i]) !== -1) return 'necessity';
+  }
+  return 'review';     // not recognised as a necessity: a handler decides
 }
 
 // ── Category guessing from a receipt line ───────────────────────
@@ -13100,7 +13167,7 @@ function twImportFromReceipts(caseId) {
   var seen = {};
   existing.forEach(function(it){ if(it.source) seen[it.source] = true; });
 
-  var added = 0, noDate = 0, noCat = 0, replaced = 0;
+  var added = 0, noDate = 0, noCat = 0, necess = 0, needNecess = 0;
   invs.forEach(function(inv, ii) {
     var v = (typeof _invView === 'function') ? _invView(inv) : null;
     if(!v) return;
@@ -13120,16 +13187,21 @@ function twImportFromReceipts(caseId) {
       var pDate = it.date || v.date || '';
       // Bought after the loss, so it cannot be an item that was lost: it is an
       // emergency replacement and is paid at cost, not depreciated.
-      var isReplacement = twBoughtAfterLoss(pDate, c.dol);
-      var age = (c.dol && !isReplacement) ? twAgeMonths(pDate, c.dol) : null;
-      if(isReplacement) { replaced++; }
-      else if(age == null) { noDate++; }
-      var guess = isReplacement ? null : twGuessCategory(it.desc || it.orig);
-      if(!isReplacement && !guess) noCat++;
+      var afterLoss = twBoughtAfterLoss(pDate, c.dol);
+      // Bought after the loss: payable only if it is an immediate necessity,
+      // so the necessity test decides, and anything it does not recognise is
+      // left for a handler rather than assumed payable.
+      var basis = afterLoss ? twNecessityGuess(it.desc || it.orig) : 'owned';
+      var age = (c.dol && !afterLoss) ? twAgeMonths(pDate, c.dol) : null;
+      if(basis === 'necessity') necess++;
+      else if(basis === 'review') needNecess++;
+      else if(age == null) noDate++;
+      var guess = afterLoss ? null : twGuessCategory(it.desc || it.orig);
+      if(!afterLoss && !guess) noCat++;
       existing.push({
         name: (it.desc || it.orig || 'Item').slice(0, 120),
         cost: Math.round(costEUR * 100) / 100,
-        basis: isReplacement ? 'replacement' : 'owned',
+        basis: basis,
         ageMonths: age == null ? '' : age,
         purchaseDate: pDate,
         category: guess || '',
@@ -13144,7 +13216,8 @@ function twImportFromReceipts(caseId) {
   twSaveItems(caseId, existing);
   twRefresh(caseId);
   var msg = 'Imported ' + added + ' item' + (added === 1 ? '' : 's');
-  if(replaced) msg += ' · ' + replaced + ' bought after the loss → paid at cost, not depreciated';
+  if(necess) msg += ' · ' + necess + ' emergency necessit' + (necess===1?'y':'ies') + ' → paid at cost';
+  if(needNecess) msg += ' · ' + needNecess + ' bought after the loss need a necessity decision';
   if(noCat)  msg += ' · ' + noCat + ' need a category';
   if(noDate) msg += ' · ' + noDate + ' need an age';
   toast(msg);
@@ -13185,7 +13258,7 @@ function twUpdateItem(caseId, idx, field, value) {
   // apply; switching back asks for them again rather than reusing stale ones.
   if(field === 'basis') {
     items[idx].guessed = false;
-    if(value === 'replacement') { items[idx].ageMonths = ''; items[idx].category = ''; }
+    if(value === 'necessity' || value === 'review') { items[idx].ageMonths = ''; items[idx].category = ''; }
   }
   // An age typed by hand overrides whatever the purchase date implied.
   if(field === 'ageMonths') items[idx].purchaseDate = items[idx].purchaseDate || '';
@@ -13228,17 +13301,26 @@ function twRecalc(caseId) {
     var p = document.getElementById('tw_rate_' + i);
     var v = document.getElementById('tw_val_' + i);
     var dd = document.getElementById('tw_ded_' + i);
-    var isRep = row.basis === 'replacement';
+    var isRep = row.basis === 'necessity';
     if(dd) {
       dd.textContent = isRep ? 'at cost' : row.resolved ? '−' + _twMoney(row.deducted) : '—';
       dd.style.color = isRep ? 'var(--tx3)' : row.resolved ? '#b45309' : '#dc2626';
     }
     if(b) b.textContent = row.band || '—';
     if(p) { p.textContent = _twPct(row.rate); p.style.color = row.resolved ? 'var(--tx2)' : '#dc2626'; }
-    if(v) { v.textContent = row.resolved ? _twMoney(row.currentValue) : 'needs a category'; v.style.color = row.resolved ? 'var(--navy)' : '#dc2626'; }
+    if(v) { v.textContent = _twPayableText(row); v.style.color = row.resolved ? 'var(--navy)' : '#dc2626'; }
   });
   var t = document.getElementById('tw_totals');
   if(t) t.innerHTML = _twTotalsHTML(r);
+}
+
+// What the payable cell reads, so the first render and every later recalc
+// cannot disagree about why a row has no figure.
+function _twPayableText(row) {
+  if(row.resolved) return _twMoney(row.currentValue);
+  if(row.reason === 'necessity-not-established') return 'necessity?';
+  if(row.reason === 'needs-age') return 'needs an age';
+  return 'needs a category';
 }
 
 function _twTotalsHTML(r) {
@@ -13249,8 +13331,11 @@ function _twTotalsHTML(r) {
   };
   var h = '';
   h += line('Total full price, before wear &amp; tear', _twMoney(r.totalInitial));
-  if(r.replacements) {
-    h += line(r.replacements + ' bought after the loss, paid at cost', _twMoney(r.replacementCost), '#0f766e');
+  if(r.necessities) {
+    h += line(r.necessities + ' emergency necessit' + (r.necessities===1?'y':'ies') + ', paid at cost', _twMoney(r.necessityCost), '#0f766e');
+  }
+  if(r.pendingNecessity) {
+    h += line(r.pendingNecessity + ' bought after the loss — necessity not established', _twMoney(r.pendingNecessityCost), '#dc2626');
   }
   if(r.unresolved) {
     h += line(r.unresolved + ' item' + (r.unresolved===1?'':'s') + ' not yet assessed', _twMoney(r.unresolvedCost), '#dc2626');
@@ -13327,13 +13412,16 @@ function renderTWPanel(c) {
        + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'name\',this.value)"'
        + ' style="width:100%;min-width:140px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff"></td>';
     // How it is settled: depreciated, or paid at cost as an emergency purchase.
-    var _isRep = twBasisOf(it) === 'replacement';
+    var _basis = twBasisOf(it);
+    var _isRep = _basis === 'necessity', _isRev = _basis === 'review';
     h += '<td style="padding:4px 6px"><select onchange="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'basis\',this.value)"'
-       + ' style="width:100%;min-width:132px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff">'
-       + '<option value="owned"' + (_isRep ? '' : ' selected') + '>Owned — depreciate</option>'
-       + '<option value="replacement"' + (_isRep ? ' selected' : '') + '>Bought after loss — at cost</option>'
-       + '</select>'
-       + (_isRep ? '<div style="font-size:9px;color:#0f766e;margin-top:2px">emergency purchase — no wear &amp; tear</div>' : '')
+       + ' style="width:100%;min-width:156px;padding:4px 6px;border:1px solid ' + (_isRev ? '#dc2626' : 'var(--bor)') + ';border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff">';
+    TW_BASES.forEach(function(b){
+      h += '<option value="' + b.value + '"' + (_basis === b.value ? ' selected' : '') + '>' + esc(b.label) + '</option>';
+    });
+    h += '</select>'
+       + (_isRep ? '<div style="font-size:9px;color:#0f766e;margin-top:2px">immediate necessity — no wear &amp; tear</div>' : '')
+       + (_isRev ? '<div style="font-size:9px;color:#dc2626;margin-top:2px">bought after the loss — is it an immediate necessity?</div>' : '')
        + '</td>';
     // Cost
     h += '<td style="padding:4px 6px;text-align:right"><input type="number" step="0.01" min="0" value="' + _twAttr(it.cost) + '"'
@@ -13345,7 +13433,7 @@ function renderTWPanel(c) {
        + ' style="width:124px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff"></td>';
     // Age and category decide the rate, so neither is asked for on an item
     // paid at cost — asking would imply a deduction is coming.
-    if(_isRep) {
+    if(_isRep || _isRev) {
       h += '<td style="padding:4px 7px;color:var(--tx3)">n/a</td>';
       h += '<td style="padding:4px 7px;color:var(--tx3)">n/a</td>';
     } else {
@@ -13367,8 +13455,8 @@ function renderTWPanel(c) {
     // Derived
     h += '<td id="tw_band_' + i + '" style="padding:4px 7px;color:var(--tx3);white-space:nowrap">' + esc(row.band || '—') + '</td>';
     h += '<td id="tw_rate_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved ? 'var(--tx2)' : '#dc2626') + '">' + _twPct(row.rate) + '</td>';
-    h += '<td id="tw_ded_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (_isRep ? 'var(--tx3)' : row.resolved ? '#b45309' : '#dc2626') + '">' + (_isRep ? 'at cost' : row.resolved ? '−' + _twMoney(row.deducted) : '—') + '</td>';
-    h += '<td id="tw_val_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved ? 'var(--navy)' : '#dc2626') + '">' + (row.resolved ? _twMoney(row.currentValue) : 'needs a category') + '</td>';
+    h += '<td id="tw_ded_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (_isRep ? 'var(--tx3)' : row.resolved ? '#b45309' : '#dc2626') + '">' + (_isRep ? 'at cost' : _isRev ? '—' : row.resolved ? '−' + _twMoney(row.deducted) : '—') + '</td>';
+    h += '<td id="tw_val_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved ? 'var(--navy)' : '#dc2626') + '">' + _twPayableText(row) + '</td>';
     // Remove
     h += '<td style="padding:4px 6px"><button onclick="twRemoveItem(\'' + q(cid) + '\',' + i + ')" title="Remove item"'
        + ' style="border:none;background:none;color:#dc2626;cursor:pointer;font-size:14px;line-height:1;padding:2px 4px">×</button></td>';
@@ -13456,12 +13544,19 @@ function buildTWBlock(caseId) {
 
   r.rows.forEach(function(row, i) {
     out += (i+1) + '. ' + (row.name || '(unnamed item)') + '\n';
-    if(row.basis === 'replacement') {
-      out += '   SETTLED AT COST — bought AFTER the date of loss, so this is an immediate necessity purchased because the baggage was lost or delayed, not an item that was lost.\n';
+    if(row.basis === 'necessity') {
+      out += '   IMMEDIATE NECESSITY, SETTLED AT COST — bought AFTER the date of loss because the baggage was delayed or lost, so it is not an item that was lost and carries no wear & tear.\n';
       out += '   Purchased: ' + (row.purchaseDate || 'not established')
            + ' | FULL PRICE: EUR ' + row.cost.toFixed(2)
            + ' | LESS WEAR & TEAR: EUR 0.00 (none applies)'
-           + ' | PAYABLE: EUR ' + row.currentValue.toFixed(2) + '\n';
+           + ' | PAYABLE: EUR ' + row.currentValue.toFixed(2) + ' (subject to the delayed-baggage sub-limit)\n';
+      return;
+    }
+    if(row.basis === 'review') {
+      out += '   BOUGHT AFTER THE LOSS — NECESSITY NOT ESTABLISHED. The delayed-baggage benefit covers the cost of IMMEDIATE NECESSITIES only, and this purchase has not been shown to be one. Decide whether it is an immediate necessity: if it is, pay at cost within the sub-limit; if it is not, exclude it with a reason. Do NOT depreciate it and do NOT pay it by default.\n';
+      out += '   Purchased: ' + (row.purchaseDate || 'not established')
+           + ' | FULL PRICE: EUR ' + row.cost.toFixed(2)
+           + ' | PAYABLE: nil until the necessity question is decided\n';
       return;
     }
     out += '   Purchase cost: EUR ' + row.cost.toFixed(2)
@@ -13478,9 +13573,13 @@ function buildTWBlock(caseId) {
 
   out += '\nTOTALS\n';
   out += '  Total FULL PRICE of the listed items: EUR ' + r.totalInitial.toFixed(2) + '\n';
-  if(r.replacements) {
-    out += '  Of which bought AFTER the loss and paid AT COST (' + r.replacements + ' item(s)): EUR ' + r.replacementCost.toFixed(2)
-         + ' — no wear & tear applies to these; they are settled under the delayed/lost baggage necessities benefit, subject to that benefit\'s own sub-limit.\n';
+  if(r.necessities) {
+    out += '  Of which IMMEDIATE NECESSITIES paid AT COST (' + r.necessities + ' item(s)): EUR ' + r.necessityCost.toFixed(2)
+         + ' — no wear & tear applies to these. They are settled under the delayed/lost baggage necessities benefit, which has its OWN sub-limit, far smaller than the baggage limit: apply that sub-limit and the excess, and say what they are.\n';
+  }
+  if(r.pendingNecessity) {
+    out += '  Bought after the loss but NECESSITY NOT ESTABLISHED (' + r.pendingNecessity + ' item(s)): EUR ' + r.pendingNecessityCost.toFixed(2)
+         + ' — excluded from every figure below. Decide each one: an immediate necessity is payable at cost within the sub-limit; anything else is not payable under this benefit and must be excluded with a reason.\n';
   }
   if(r.unresolved) {
     out += '  Not yet assessable (' + r.unresolved + ' item(s)): EUR ' + r.unresolvedCost.toFixed(2) + ' — excluded from the figures below\n';
@@ -13495,7 +13594,13 @@ function buildTWBlock(caseId) {
     out += '\nRATE CARD ANOMALY (state this in the financial section if any of these categories is used): ';
     out += nm.map(function(n){ return n.category + ' falls from ' + (n.prevRate*100).toFixed(1) + '% at "' + n.prevBand + '" to ' + (n.rate*100).toFixed(1) + '% at "' + n.band + '", so an older item is valued higher than a newer one'; }).join('; ') + '.\n';
   }
-  out += '\nTWO BASES ARE IN USE. Items marked SETTLED AT COST were bought after the date of loss as immediate necessities and are paid at their purchase price — never apply a wear & tear percentage to them. Every other item is an item the claimant owned and lost or had damaged, and is paid at its depreciated value.\n';
+  out += '\nTHREE BASES ARE IN USE, AND THEY ARE NOT INTERCHANGEABLE:\n';
+  out += '  (a) IMMEDIATE NECESSITY, SETTLED AT COST — bought after the loss because the baggage was delayed or lost. Paid at purchase price, NEVER depreciated, subject to the delayed-baggage sub-limit and excess.\n';
+  out += '  (b) NECESSITY NOT ESTABLISHED — bought after the loss but not shown to be an immediate necessity. Not payable until decided; neither depreciate it nor pay it by default.\n';
+  out += '  (c) OWNED AND LOST OR DAMAGED — paid at its depreciated value from the rate card.\n';
+  out += 'Never combine (a) or (b) with (c) in one subtotal: they are different benefits with different limits.\n';
+  out += 'OFFSET RULE — where the policy says so (standard wording: "any amounts paid, other than hire charges, shall be deducted from the total of any claim payable under this section if the baggage proves to be permanently lost"), any necessities already paid on the delay must be DEDUCTED from the later lost-baggage settlement for the same claim. Check whether necessities have already been paid on this claim and say so, so the same loss is not paid twice.\n';
+  out += 'Also confirm the delay actually met the policy waiting period (commonly more than 12 hours from arrival at the outward destination) and that the delay is evidenced by the carrier (PIR / airline delay report). If it did not, the necessities are not payable at all.\n';
   out += '\nHOW TO USE THIS: settlement for these items is the DEPRECIATED value, not the purchase price, where the policy indemnifies on an indemnity (wear-and-tear) basis rather than new-for-old. Show the per-item table and the deduction in the financial section. If the policy is new-for-old or waives wear & tear, say so and do not apply the deduction.\n';
   out += '=== END WEAR & TEAR ===\n';
   return out;
@@ -13523,25 +13628,26 @@ function buildTWAnnexHTML(caseId) {
     h += '<tr style="border-bottom:1px solid #e2e8f0">';
     h += '<td style="padding:4px 7px;color:#0f172a">' + esc(row.name || '—')
        + (row.guessed && row.category ? ' <span style="color:#b45309;font-size:9px">(category suggested, unconfirmed)</span>' : '') + '</td>';
-    h += '<td style="padding:4px 7px;color:' + (row.basis === 'replacement' ? '#0f766e' : '#475569') + '">'
-       + (row.basis === 'replacement' ? 'Bought after loss — at cost' : 'Owned — depreciated') + '</td>';
+    h += '<td style="padding:4px 7px;color:' + (row.basis === 'necessity' ? '#0f766e' : row.basis === 'review' ? '#dc2626' : '#475569') + '">'
+       + esc(twBasisShort(row.basis)) + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + esc(row.purchaseDate || '—') + '</td>';
-    h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'replacement' ? 'n/a' : row.ageMonths == null ? '—' : esc(String(row.ageMonths))) + '</td>';
-    h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'replacement' ? 'n/a' : esc(row.category || '—')) + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'owned' ? (row.ageMonths == null ? '—' : esc(String(row.ageMonths))) : 'n/a') + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'owned' ? esc(row.category || '—') : 'n/a') + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + esc(row.band || '—') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved?'#475569':'#dc2626') + '">' + _twPct(row.rate) + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:#0f172a">' + row.cost.toFixed(2) + '</td>';
-    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.basis === 'replacement' ? '#0f766e' : row.resolved?'#b45309':'#dc2626') + '">'
-       + (row.basis === 'replacement' ? 'at cost' : row.resolved ? '\u2212' + row.deducted.toFixed(2) : '\u2014') + '</td>';
+    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.basis === 'necessity' ? '#0f766e' : row.resolved?'#b45309':'#dc2626') + '">'
+       + (row.basis === 'necessity' ? 'at cost' : row.resolved ? '\u2212' + row.deducted.toFixed(2) : '\u2014') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved?'#1a2a72':'#dc2626') + '">'
-       + (row.resolved ? row.currentValue.toFixed(2) : 'not assessed') + '</td>';
+       + (row.resolved ? row.currentValue.toFixed(2) : row.basis === 'review' ? 'necessity?' : 'not assessed') + '</td>';
     h += '</tr>';
   });
   h += '</tbody></table>';
 
   h += '<div style="margin-top:8px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">';
   var lines = [['Total full price, before wear & tear', r.totalInitial, false]];
-  if(r.replacements) lines.push([r.replacements + ' bought after the loss, paid at cost', r.replacementCost, false]);
+  if(r.necessities) lines.push([r.necessities + ' emergency necessity item(s), paid at cost', r.necessityCost, false]);
+  if(r.pendingNecessity) lines.push([r.pendingNecessity + ' bought after the loss — necessity not established, excluded below', r.pendingNecessityCost, false]);
   if(r.unresolved) {
     lines.push([r.unresolved + ' item(s) not yet assessed — excluded below', r.unresolvedCost, false]);
     lines.push(['Assessed items, at full price', r.resolvedInitial, false]);
@@ -13585,16 +13691,16 @@ function buildTWRows(caseId) {
 
   var rows = [HEAD];
   r.rows.forEach(function(row) {
-    var rep = row.basis === 'replacement';
+    var rep = row.basis !== 'owned';
     rows.push([c.caseNum || '', c.patient || '', c.dol || '', row.name,
-      rep ? 'bought after loss - paid at cost' : 'owned - depreciated',
+      twBasisShort(row.basis),
       row.purchaseDate,
       rep ? 'n/a' : row.ageMonths == null ? '' : row.ageMonths,
       rep ? 'n/a' : row.category,
       rep ? 'n/a' : row.category ? (row.guessed ? 'no - suggested' : 'yes') : 'no - not chosen',
       row.band, rep ? '' : row.rate == null ? '' : (row.rate * 100).toFixed(1),
       row.cost.toFixed(2),
-      rep ? '0.00' : row.resolved ? row.deducted.toFixed(2) : '',
+      row.basis === 'necessity' ? '0.00' : row.resolved ? row.deducted.toFixed(2) : '',
       row.resolved ? row.currentValue.toFixed(2) : '',
       row.source ? 'receipt line ' + row.source : 'entered by hand']);
   });
@@ -13607,7 +13713,8 @@ function buildTWRows(caseId) {
   };
   rows.push([]);
   rows.push(total('Total full price, all items', I_FULL, r.totalInitial));
-  if(r.replacements) rows.push(total('Bought after the loss, paid at cost (' + r.replacements + ' items)', I_FULL, r.replacementCost));
+  if(r.necessities) rows.push(total('Emergency necessities, paid at cost (' + r.necessities + ' items)', I_FULL, r.necessityCost));
+  if(r.pendingNecessity) rows.push(total('Bought after the loss, necessity NOT established (' + r.pendingNecessity + ' items)', I_FULL, r.pendingNecessityCost));
   if(r.unresolved) {
     rows.push(total('Not yet assessed (' + r.unresolved + ' items)', I_FULL, r.unresolvedCost));
     rows.push(total('Assessed items, at full price', I_FULL, r.resolvedInitial));
