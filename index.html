@@ -1966,7 +1966,9 @@ For travel insurance claims, additionally assess:
 
 8. BAGGAGE AND PERSONAL EFFECTS — WEAR AND TEAR: Never apply wear and tear to an item bought AFTER the date of loss. Depreciation applies ONLY to the belongings the claimant already owned and lost or had damaged, so check each receipt's date against the date of loss before any deduction is considered. On a delay claim most or all of the receipts are purchases made because of the delay.
 
-8a. DELAYED BAGGAGE — NECESSITIES ONLY: delayed-baggage cover pays "the cost of immediate necessities purchased or hired", NOT everything bought after the loss. Only what the insured genuinely could not do without for the period of the delay qualifies: basic toiletries, basic replacement clothing, a charger, prescribed medicines. A perfume, cosmetics, jewellery, a watch, a handbag, a camera, alcohol, souvenirs or any luxury or discretionary purchase is NOT an immediate necessity and is not payable under this benefit — exclude it with a reason rather than depreciating it. Necessities are paid AT COST, never depreciated. Three further limits apply and must each be addressed: (i) the benefit's OWN sub-limit, which is far smaller than the baggage sum insured; (ii) the waiting period — commonly the baggage must be delayed more than 12 hours from arrival at the outward destination, evidenced by the carrier's PIR or delay report, and many wordings cover the outward journey only; (iii) THE OFFSET RULE — standard wording provides that "any amounts paid, other than hire charges, shall be deducted from the total of any claim payable under this section if the baggage proves to be permanently lost", so necessities already paid on a delay must be deducted from any later lost-baggage settlement on the same claim. Always check whether necessities have already been paid before settling the loss, so the same loss is not paid twice. Test each necessity for proportionality too: a high-value "necessity" bought during a short delay is not reasonable and should be queried or limited. Most policies indemnify lost, stolen or damaged belongings at their value AT THE DATE OF LOSS, not at what they cost new, so each such item is written down for age. Where a WEAR & TEAR / DEPRECIATION block appears in the case data, it has already been computed from HWA's rate card: use its per-item percentages and depreciated values exactly as given and do not recalculate them. Settle at the depreciated value unless the policy is expressly new-for-old or waives wear and tear, in which case say so and settle at cost. Never apply a percentage to an item the block marks as not assessable — put it in PENDING INFORMATION instead. The wear and tear deduction is separate from, and applied before, the policy deductible/excess and any co-payment.
+8a. DELAYED BAGGAGE — THE COVER WINDOW: the benefit covers only what was bought while the insured was actually without the baggage AND after the policy waiting period had run. A purchase made before the waiting period expired is commonly not reimbursed at all, and one made after the baggage was delivered was not caused by the delay. Establish both ends of that window from the carrier's PIR or delay report and the delivery confirmation, and test every receipt against it. Where a receipt carries no printed time and falls on the opening or closing day, ask for a time-stamped receipt rather than assuming either way. Receipts are required: an unevidenced necessity is not payable.
+
+8b. DELAYED BAGGAGE — NECESSITIES ONLY: delayed-baggage cover pays "the cost of immediate necessities purchased or hired", NOT everything bought after the loss. Only what the insured genuinely could not do without for the period of the delay qualifies: basic toiletries, basic replacement clothing, a charger, prescribed medicines. A perfume, cosmetics, jewellery, a watch, a handbag, a camera, alcohol, souvenirs or any luxury or discretionary purchase is NOT an immediate necessity and is not payable under this benefit — exclude it with a reason rather than depreciating it. Necessities are paid AT COST, never depreciated. Four further limits apply and must each be addressed: (i) the benefit's OWN sub-limit, which is far smaller than the baggage sum insured; (ii) any CAP PER 24 HOURS, which some wordings apply in addition to the sub-limit and for a maximum number of days — apply the daily cap first, then the sub-limit, then the excess; (iii) the waiting period — commonly the baggage must be delayed more than 12 hours from arrival at the outward destination, evidenced by the carrier's PIR or delay report, and many wordings cover the outward journey only; (iv) THE OFFSET RULE — standard wording provides that "any amounts paid, other than hire charges, shall be deducted from the total of any claim payable under this section if the baggage proves to be permanently lost", so necessities already paid on a delay must be deducted from any later lost-baggage settlement on the same claim. Always check whether necessities have already been paid before settling the loss, so the same loss is not paid twice. Test each necessity for proportionality too: a high-value "necessity" bought during a short delay is not reasonable and should be queried or limited. Most policies indemnify lost, stolen or damaged belongings at their value AT THE DATE OF LOSS, not at what they cost new, so each such item is written down for age. Where a WEAR & TEAR / DEPRECIATION block appears in the case data, it has already been computed from HWA's rate card: use its per-item percentages and depreciated values exactly as given and do not recalculate them. Settle at the depreciated value unless the policy is expressly new-for-old or waives wear and tear, in which case say so and settle at cost. Never apply a percentage to an item the block marks as not assessable — put it in PENDING INFORMATION instead. The wear and tear deduction is separate from, and applied before, the policy deductible/excess and any co-payment.
 
 ═══════════════════════════════════════════════
 SECTION VI — MANDATORY 13-SECTION OUTPUT
@@ -2068,6 +2070,7 @@ MANDATORY FINANCIAL CALCULATION:
 
 9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
 Include this section whenever a WEAR & TEAR / DEPRECIATION block appears in the case data; otherwise write "Not applicable - no personal-effects items listed" and move on.
+- Where the case data gives the delayed-baggage benefit limit, any daily cap and the cover window, those limits have ALREADY been applied to the necessities and the arithmetic is shown: quote it and do not recompute it. Where the data says a limit or the window was not entered, find it in the policy schedule or the carrier's report, apply it yourself, and say that you did.
 - Separate the bases before anything else, and never mix them in one subtotal. (a) Items marked IMMEDIATE NECESSITY, SETTLED AT COST were bought after the date of loss and are paid at purchase price with NO deduction — say so, and state the delayed-baggage sub-limit, the excess and whether the waiting period was met. (b) Items marked NECESSITY NOT ESTABLISHED were bought after the loss but are not shown to be immediate necessities: rule on each one, paying it at cost within the sub-limit if it is, or excluding it with a reason if it is not, and never depreciating it. (c) Items the claimant owned and lost are paid at their depreciated value.
 - State whether necessities have already been paid on this claim, and if the baggage is now permanently lost, apply the offset rule and deduct them from the lost-baggage settlement so the same loss is not paid twice.
 - Reproduce the per-item table exactly as computed, and for EVERY item give BOTH amounts side by side: the FULL PURCHASE PRICE before any deduction, the WEAR AND TEAR AMOUNT deducted in euros, and the PAYABLE figure after it - never only the end figure. Columns: item, purchase date, age in months, category, age band, wear and tear percentage, full price, wear and tear deducted, payable. Do not recompute a band or a percentage.
@@ -12992,11 +12995,13 @@ function twBasisShort(basis) {
   return basis;
 }
 
-function twCalculate(items) {
+function twCalculate(items, settings) {
+  var st = settings || null;
   var rates = getTWRates();          // read once, not per item
   var rows = [], totalInitial = 0, totalAfter = 0;
   var unresolved = 0, unresolvedCost = 0;
   var necessities = 0, necessityCost = 0, pending = 0, pendingCost = 0;
+  var outside = 0, outsideCost = 0;
 
   (items || []).forEach(function(it) {
     var cost = parseFloat(it && it.cost);
@@ -13015,10 +13020,19 @@ function twCalculate(items) {
     };
 
     if(basis === 'necessity') {
-      // Paid at cost. No rate, no band, nothing deducted.
-      row.band = 'paid at cost';
-      row.rate = 0; row.deducted = 0; row.currentValue = cost; row.resolved = true;
-      necessities++; necessityCost += cost;
+      // Paid at cost. No rate, no band, nothing deducted - but only if it was
+      // bought inside the window the benefit covers.
+      row.window = twWindowStatus(row.purchaseDate, (it && it.purchaseTime) || '', st);
+      if(row.window === 'before-wait' || row.window === 'after-delivery') {
+        row.band = row.window === 'before-wait' ? 'before the waiting period' : 'after the bag arrived';
+        row.rate = null; row.deducted = null; row.currentValue = null; row.resolved = false;
+        row.reason = 'outside-window';
+        outside++; outsideCost += cost;
+      } else {
+        row.band = 'paid at cost';
+        row.rate = 0; row.deducted = 0; row.currentValue = cost; row.resolved = true;
+        necessities++; necessityCost += cost;
+      }
     } else if(basis === 'review') {
       // Bought after the loss but not shown to be an immediate necessity, so
       // it is not payable under the delayed-baggage benefit and is not an
@@ -13047,18 +13061,24 @@ function twCalculate(items) {
     rows.push(row);
   });
 
+  var caps = twApplyCaps(rows, st);
+
   return {
     rows: rows,
+    settings: st,
+    caps: caps,
+    outsideWindow: outside,
+    outsideWindowCost: outsideCost,
     totalInitial: totalInitial,
     // Only resolved items contribute. An unresolved item is never silently
     // treated as worth nothing, nor as worth its full price.
     totalAfter: totalAfter,
-    resolvedInitial: totalInitial - unresolvedCost - pendingCost,
+    resolvedInitial: totalInitial - unresolvedCost - pendingCost - outsideCost,
     // The deduction is the sum of cost x rate over items actually depreciated.
     // The workbook's M5-M6 instead counts an uncategorised item's whole cost as
     // depreciation, because its Current Value cell is blank; that would show a
     // 100% write-down on an item nobody has assessed.
-    deduction: totalInitial - totalAfter - unresolvedCost - pendingCost,
+    deduction: totalInitial - totalAfter - unresolvedCost - pendingCost - outsideCost,
     unresolved: unresolved,
     unresolvedCost: unresolvedCost,
     necessities: necessities,
@@ -13066,6 +13086,90 @@ function twCalculate(items) {
     pendingNecessity: pending,
     pendingNecessityCost: pendingCost
   };
+}
+
+// ── The delayed-baggage benefit's own limits ────────────────────
+// These are policy terms with real numbers, so the app applies them rather
+// than only asking the evaluation to. All are optional: left blank, nothing
+// is capped and nothing is flagged.
+function twDelaySettings(c) {
+  c = c || {};
+  var num = function(v) { var x = parseFloat(v); return isFinite(x) && x > 0 ? x : 0; };
+  return {
+    limit:     num(c.dbLimit),                       // the benefit's sum insured
+    perDay:    num(c.dbPerDay),                      // cap per 24 hours, where one applies
+    start:     c.delayStart || c.dol || '',          // when the insured was left without the bag
+    waitHours: (c.waitHours === '' || c.waitHours == null) ? 12 : (parseFloat(c.waitHours) || 0),
+    delivered: c.bagDelivered || ''                  // when the bag arrived; blank = still missing
+  };
+}
+
+// Was a purchase made inside the window the benefit covers? It opens once the
+// waiting period has run (commonly 12 hours) and closes when the bag is
+// delivered. A purchase before it opens is usually not reimbursed at all, and
+// one after the bag arrived is not a necessity caused by the delay.
+//
+// Where the receipt gives no time, a purchase on the very day the window opens
+// or closes is reported as UNCERTAIN rather than guessed either way: refusing
+// a valid purchase on an assumed clock time would be as wrong as paying one
+// that was never covered.
+function twWindowStatus(purchaseDate, purchaseTime, st) {
+  if(!st || !st.start || !purchaseDate) return 'unknown';
+  var dayMs = 86400000;
+  var startMs = Date.parse(st.start + 'T00:00:00Z');
+  if(!isFinite(startMs)) return 'unknown';
+  var openMs = startMs + (st.waitHours || 0) * 3600000;
+  var openDay = Math.floor(openMs / dayMs) * dayMs;
+  var pDay = Date.parse(purchaseDate + 'T00:00:00Z');
+  if(!isFinite(pDay)) return 'unknown';
+  var hasTime = /^\d{1,2}:\d{2}/.test(String(purchaseTime || ''));
+  var pMs = hasTime ? Date.parse(purchaseDate + 'T' + String(purchaseTime).slice(0,5) + ':00Z') : null;
+
+  if(pDay < openDay) return 'before-wait';
+  if(pDay === openDay) {
+    if(pMs == null) return 'uncertain';
+    if(pMs < openMs) return 'before-wait';
+  }
+  if(st.delivered) {
+    var dDay = Date.parse(st.delivered + 'T00:00:00Z');
+    if(isFinite(dDay)) {
+      if(pDay > dDay) return 'after-delivery';
+      if(pDay === dDay && pMs == null) return 'uncertain';
+    }
+  }
+  return 'ok';
+}
+
+// Apply the per-day cap first, then the benefit's overall sum insured, to the
+// necessities that are actually payable. Returns what each stage took off, so
+// the evaluation and the annex can show the arithmetic rather than a number.
+function twApplyCaps(rows, st) {
+  var payable = rows.filter(function(r){ return r.basis === 'necessity' && r.resolved; });
+  var gross = payable.reduce(function(a, r){ return a + r.cost; }, 0);
+  var out = { gross: gross, perDayCut: 0, limitCut: 0, net: gross, days: [], capped: false };
+  if(!st) return out;
+
+  if(st.perDay > 0) {
+    var byDay = {};
+    payable.forEach(function(r){
+      var d = r.purchaseDate || '(no date)';
+      (byDay[d] = byDay[d] || []).push(r);
+    });
+    Object.keys(byDay).sort().forEach(function(d){
+      var spent = byDay[d].reduce(function(a, r){ return a + r.cost; }, 0);
+      var over = spent > st.perDay ? spent - st.perDay : 0;
+      out.perDayCut += over;
+      out.days.push({ date: d, spent: spent, cap: st.perDay, over: over, items: byDay[d].length });
+    });
+    out.net = gross - out.perDayCut;
+  }
+
+  if(st.limit > 0 && out.net > st.limit) {
+    out.limitCut = out.net - st.limit;
+    out.net = st.limit;
+  }
+  out.capped = (out.perDayCut > 0 || out.limitCut > 0);
+  return out;
 }
 
 // An item bought AFTER the date of loss cannot be one that was lost, so it is
@@ -13202,6 +13306,9 @@ function twImportFromReceipts(caseId) {
         name: (it.desc || it.orig || 'Item').slice(0, 120),
         cost: Math.round(costEUR * 100) / 100,
         basis: basis,
+        // The printed time, where the receipt gave one: it decides whether a
+        // purchase on the day the waiting period ran out is inside the window.
+        purchaseTime: (it.date && it.date !== v.date) ? '' : (v.time || ''),
         ageMonths: age == null ? '' : age,
         purchaseDate: pDate,
         category: guess || '',
@@ -13295,7 +13402,7 @@ function twRefresh(caseId) {
 // rebuild the row under the cursor and lose focus mid-number.
 function twRecalc(caseId) {
   var c = getC(caseId); if(!c) return;
-  var r = twCalculate(twItemsFor(c));
+  var r = twCalculate(twItemsFor(c), twDelaySettings(c));
   r.rows.forEach(function(row, i) {
     var b = document.getElementById('tw_band_' + i);
     var p = document.getElementById('tw_rate_' + i);
@@ -13318,6 +13425,9 @@ function twRecalc(caseId) {
 // cannot disagree about why a row has no figure.
 function _twPayableText(row) {
   if(row.resolved) return _twMoney(row.currentValue);
+  if(row.reason === 'outside-window') {
+    return row.window === 'before-wait' ? 'before cover started' : 'after the bag arrived';
+  }
   if(row.reason === 'necessity-not-established') return 'necessity?';
   if(row.reason === 'needs-age') return 'needs an age';
   return 'needs a category';
@@ -13333,6 +13443,19 @@ function _twTotalsHTML(r) {
   h += line('Total full price, before wear &amp; tear', _twMoney(r.totalInitial));
   if(r.necessities) {
     h += line(r.necessities + ' emergency necessit' + (r.necessities===1?'y':'ies') + ', paid at cost', _twMoney(r.necessityCost), '#0f766e');
+    // The benefit's own limits, applied: per 24 hours first, then the sum insured.
+    if(r.caps && r.caps.perDayCut > 0) {
+      h += line('&nbsp;&nbsp;less the daily cap on ' + r.caps.days.filter(function(d){return d.over>0;}).length + ' day(s)', '\u2212' + _twMoney(r.caps.perDayCut), '#b45309');
+    }
+    if(r.caps && r.caps.limitCut > 0) {
+      h += line('&nbsp;&nbsp;less the benefit limit of ' + _twMoney(r.settings.limit), '\u2212' + _twMoney(r.caps.limitCut), '#b45309');
+    }
+    if(r.caps && r.caps.capped) {
+      h += line('&nbsp;&nbsp;<b>necessities payable</b>', '<b>' + _twMoney(r.caps.net) + '</b>', '#0f766e');
+    }
+  }
+  if(r.outsideWindow) {
+    h += line(r.outsideWindow + ' bought outside the cover window', _twMoney(r.outsideWindowCost), '#dc2626');
   }
   if(r.pendingNecessity) {
     h += line(r.pendingNecessity + ' bought after the loss — necessity not established', _twMoney(r.pendingNecessityCost), '#dc2626');
@@ -13353,7 +13476,7 @@ function _twTotalsHTML(r) {
 function renderTWPanel(c) {
   var cid = c.id;
   var items = twItemsFor(c);
-  var r = twCalculate(items);
+  var r = twCalculate(items, twDelaySettings(c));
   var q = function(s){ return String(s).replace(/'/g, "\\'"); };
 
   var h = '';
@@ -13364,6 +13487,7 @@ function renderTWPanel(c) {
   h += '<button class="btn bs" onclick="twAddItem(\'' + q(cid) + '\')">+ Add item</button>';
   h += '<button class="btn bs" onclick="twRecomputeAges(\'' + q(cid) + '\')">Recompute ages</button>';
   h += '<button class="btn bs" onclick="twToggleRates()">Rate card</button>';
+  h += '<button class="btn bs" onclick="twToggleDelay()">Delay benefit</button>';
   if(items.length) h += '<button class="btn bs" onclick="twExportCSV(\'' + q(cid) + '\')">Download CSV</button>';
   if(items.length) h += '<button class="btn bs" onclick="twClearItems(\'' + q(cid) + '\')" style="color:#dc2626">Clear</button>';
   h += '</div>';
@@ -13387,6 +13511,7 @@ function renderTWPanel(c) {
 
   // Rate card editor (hidden until opened)
   h += '<div id="tw_rates_box" style="display:none;margin-bottom:12px">' + _twRatesEditorHTML() + '</div>';
+  h += '<div id="tw_delay_box" style="display:none;margin-bottom:12px">' + _twDelayBoxHTML(c) + '</div>';
 
   if(!items.length) {
     h += '<div style="padding:14px;background:var(--bg3);border:1px dashed var(--bor2);border-radius:6px;font-size:12px;color:var(--tx2);line-height:1.6">';
@@ -13420,7 +13545,8 @@ function renderTWPanel(c) {
       h += '<option value="' + b.value + '"' + (_basis === b.value ? ' selected' : '') + '>' + esc(b.label) + '</option>';
     });
     h += '</select>'
-       + (_isRep ? '<div style="font-size:9px;color:#0f766e;margin-top:2px">immediate necessity — no wear &amp; tear</div>' : '')
+       + (_isRep && row.window === 'uncertain' ? '<div style="font-size:9px;color:#d97706;margin-top:2px">no time on the receipt — check it falls inside the cover window</div>'
+          : _isRep ? '<div style="font-size:9px;color:#0f766e;margin-top:2px">immediate necessity — no wear &amp; tear</div>' : '')
        + (_isRev ? '<div style="font-size:9px;color:#dc2626;margin-top:2px">bought after the loss — is it an immediate necessity?</div>' : '')
        + '</td>';
     // Cost
@@ -13465,6 +13591,50 @@ function renderTWPanel(c) {
   h += '</tbody></table></div>';
 
   h += '<div id="tw_totals" style="margin-top:10px">' + _twTotalsHTML(r) + '</div>';
+  return h;
+}
+
+// ── Delayed-baggage benefit settings ────────────────────────────
+// Policy terms with real numbers, so the app applies them instead of only
+// asking the evaluation to. Left blank, nothing is capped or flagged.
+function twToggleDelay() {
+  var b = document.getElementById('tw_delay_box');
+  if(b) b.style.display = (b.style.display === 'none' ? 'block' : 'none');
+}
+function twUpdateDelay(caseId, field, value) {
+  if(typeof updC === 'function') updC(caseId, (function(o){ o[field] = value; return o; })({}));
+  else { var c = getC(caseId); if(c) c[field] = value; }
+  twRefresh(caseId);
+}
+function _twDelayBoxHTML(c) {
+  var st = twDelaySettings(c);
+  var f = function(label, field, type, val, ph, hint) {
+    return '<div style="display:flex;flex-direction:column;gap:3px">'
+      + '<label style="font-size:10px;color:var(--tx2);font-weight:700">' + label + '</label>'
+      + '<input type="' + type + '" value="' + _twAttr(val) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '')
+      + (type === 'number' ? ' step="0.01" min="0"' : '')
+      + ' onchange="twUpdateDelay(\'' + String(c.id).replace(/'/g, "\\'") + '\',\'' + field + '\',this.value)"'
+      + ' style="padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff">'
+      + (hint ? '<span style="font-size:9px;color:var(--tx3)">' + hint + '</span>' : '')
+      + '</div>';
+  };
+  var h = '<div style="border:1px solid var(--bor2);border-radius:6px;padding:11px 12px;background:var(--bg3)">';
+  h += '<div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:3px">Delayed-baggage benefit</div>';
+  h += '<div style="font-size:10px;color:var(--tx3);margin-bottom:9px">From the policy schedule. Leave a field blank and that limit is not applied — nothing is capped or flagged on a guess.</div>';
+  h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px">';
+  h += f('Benefit limit (€)', 'dbLimit', 'number', c.dbLimit, '', 'the sum insured for this benefit');
+  h += f('Cap per 24h (€)', 'dbPerDay', 'number', c.dbPerDay, '', 'only where the policy has one');
+  h += f('Delay began', 'delayStart', 'date', c.delayStart || c.dol || '', '', 'arrival without the bag');
+  h += f('Waiting period (h)', 'waitHours', 'number', (c.waitHours === '' || c.waitHours == null) ? 12 : c.waitHours, '12', 'before cover starts');
+  h += f('Bag delivered', 'bagDelivered', 'date', c.bagDelivered, '', 'blank = still missing');
+  h += '</div>';
+  if(st.start) {
+    var openMs = Date.parse(st.start + 'T00:00:00Z') + (st.waitHours || 0) * 3600000;
+    h += '<div style="font-size:10px;color:var(--tx2);margin-top:8px">Cover runs from <b>'
+       + esc(new Date(openMs).toISOString().replace('T', ' ').slice(0, 16)) + '</b>'
+       + (st.delivered ? ' to <b>' + esc(st.delivered) + '</b>' : ' until the bag is delivered') + '.</div>';
+  }
+  h += '</div>';
   return h;
 }
 
@@ -13535,7 +13705,7 @@ function buildTWBlock(caseId) {
   var c = getC(caseId); if(!c) return '';
   var items = twItemsFor(c);
   if(!items.length) return '';
-  var r = twCalculate(items);
+  var r = twCalculate(items, twDelaySettings(c));
   var rates = getTWRates();
 
   var out = '\n=== WEAR & TEAR / DEPRECIATION (computed before this evaluation — treat the figures as fact, do not recompute) ===\n';
@@ -13544,12 +13714,23 @@ function buildTWBlock(caseId) {
 
   r.rows.forEach(function(row, i) {
     out += (i+1) + '. ' + (row.name || '(unnamed item)') + '\n';
+    // Tested before the at-cost branch: an out-of-window purchase is still
+    // basis 'necessity', but it has no payable figure to print.
+    if(row.reason === 'outside-window') {
+      out += '   OUTSIDE THE COVER WINDOW — ' + (row.window === 'before-wait'
+        ? 'bought BEFORE the policy waiting period had run, so the benefit had not started.'
+        : 'bought AFTER the baggage was delivered, so it was not caused by the delay.') + ' Not payable under the delayed-baggage benefit; exclude it with this reason unless the policy wording says otherwise.\n';
+      out += '   Purchased: ' + (row.purchaseDate || 'not established')
+           + ' | FULL PRICE: EUR ' + row.cost.toFixed(2) + ' | PAYABLE: nil\n';
+      return;
+    }
     if(row.basis === 'necessity') {
       out += '   IMMEDIATE NECESSITY, SETTLED AT COST — bought AFTER the date of loss because the baggage was delayed or lost, so it is not an item that was lost and carries no wear & tear.\n';
       out += '   Purchased: ' + (row.purchaseDate || 'not established')
            + ' | FULL PRICE: EUR ' + row.cost.toFixed(2)
            + ' | LESS WEAR & TEAR: EUR 0.00 (none applies)'
-           + ' | PAYABLE: EUR ' + row.currentValue.toFixed(2) + ' (subject to the delayed-baggage sub-limit)\n';
+           + ' | PAYABLE: EUR ' + row.currentValue.toFixed(2) + ' (before the benefit limits below)\n';
+      if(row.window === 'uncertain') out += '   COVER WINDOW UNCERTAIN — the receipt carries no time, and this purchase falls on the day the waiting period ran out or the day the bag arrived. Ask for a time-stamped receipt before paying it.\n';
       return;
     }
     if(row.basis === 'review') {
@@ -13577,6 +13758,25 @@ function buildTWBlock(caseId) {
     out += '  Of which IMMEDIATE NECESSITIES paid AT COST (' + r.necessities + ' item(s)): EUR ' + r.necessityCost.toFixed(2)
          + ' — no wear & tear applies to these. They are settled under the delayed/lost baggage necessities benefit, which has its OWN sub-limit, far smaller than the baggage limit: apply that sub-limit and the excess, and say what they are.\n';
   }
+  if(r.caps && r.caps.capped) {
+    out += '  THE BENEFIT\'S OWN LIMITS, ALREADY APPLIED — use these figures, do not recompute them:\n';
+    if(r.caps.perDayCut > 0) {
+      out += '    Daily cap of EUR ' + r.settings.perDay.toFixed(2) + ' per 24 hours reduces the necessities by EUR ' + r.caps.perDayCut.toFixed(2) + '.\n';
+      r.caps.days.filter(function(d){ return d.over > 0; }).forEach(function(d){
+        out += '      ' + d.date + ': spent EUR ' + d.spent.toFixed(2) + ' against a cap of EUR ' + d.cap.toFixed(2) + ' — EUR ' + d.over.toFixed(2) + ' over.\n';
+      });
+    }
+    if(r.caps.limitCut > 0) {
+      out += '    The benefit limit of EUR ' + r.settings.limit.toFixed(2) + ' reduces them by a further EUR ' + r.caps.limitCut.toFixed(2) + '.\n';
+    }
+    out += '    NECESSITIES PAYABLE AFTER THE BENEFIT LIMITS: EUR ' + r.caps.net.toFixed(2) + '. The policy excess still applies on top.\n';
+  } else if(r.necessities && r.settings && !r.settings.limit) {
+    out += '  NOTE: the delayed-baggage benefit limit has not been entered on this case, so no cap has been applied. Find it in the policy schedule, apply it yourself, and state it.\n';
+  }
+  if(r.outsideWindow) {
+    out += '  Bought OUTSIDE the cover window (' + r.outsideWindow + ' item(s)): EUR ' + r.outsideWindowCost.toFixed(2)
+         + ' — excluded from every figure below, because the purchase fell before the waiting period had run or after the bag was delivered.\n';
+  }
   if(r.pendingNecessity) {
     out += '  Bought after the loss but NECESSITY NOT ESTABLISHED (' + r.pendingNecessity + ' item(s)): EUR ' + r.pendingNecessityCost.toFixed(2)
          + ' — excluded from every figure below. Decide each one: an immediate necessity is payable at cost within the sub-limit; anything else is not payable under this benefit and must be excluded with a reason.\n';
@@ -13601,6 +13801,13 @@ function buildTWBlock(caseId) {
   out += 'Never combine (a) or (b) with (c) in one subtotal: they are different benefits with different limits.\n';
   out += 'OFFSET RULE — where the policy says so (standard wording: "any amounts paid, other than hire charges, shall be deducted from the total of any claim payable under this section if the baggage proves to be permanently lost"), any necessities already paid on the delay must be DEDUCTED from the later lost-baggage settlement for the same claim. Check whether necessities have already been paid on this claim and say so, so the same loss is not paid twice.\n';
   out += 'Also confirm the delay actually met the policy waiting period (commonly more than 12 hours from arrival at the outward destination) and that the delay is evidenced by the carrier (PIR / airline delay report). If it did not, the necessities are not payable at all.\n';
+  if(r.settings && r.settings.start) {
+    out += 'COVER WINDOW USED: from ' + r.settings.start + ' plus a waiting period of ' + r.settings.waitHours + ' hour(s)'
+         + (r.settings.delivered ? ', to ' + r.settings.delivered + ' when the baggage was delivered' : ', open-ended because the baggage has not been delivered') + '.\n';
+  } else {
+    out += 'NOTE: no delay start date has been entered on this case, so no purchase has been tested against the cover window. Establish the window from the carrier\'s report and check each receipt against it yourself.\n';
+  }
+  out += 'Each necessity above also carries whether it was bought inside that window. Where it says UNCERTAIN, the receipt had no printed time and the purchase falls on the opening or closing day: ask for a time-stamped receipt rather than assuming.\n';
   out += '\nHOW TO USE THIS: settlement for these items is the DEPRECIATED value, not the purchase price, where the policy indemnifies on an indemnity (wear-and-tear) basis rather than new-for-old. Show the per-item table and the deduction in the financial section. If the policy is new-for-old or waives wear & tear, say so and do not apply the deduction.\n';
   out += '=== END WEAR & TEAR ===\n';
   return out;
@@ -13611,7 +13818,7 @@ function buildTWAnnexHTML(caseId) {
   var c = getC(caseId); if(!c) return '';
   var items = twItemsFor(c);
   if(!items.length) return '';
-  var r = twCalculate(items);
+  var r = twCalculate(items, twDelaySettings(c));
 
   var h = '<div style="margin-top:22px;page-break-inside:auto">';
   h += '<div style="font-size:13px;font-weight:800;color:#1a2a72;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid #1a2a72;padding-bottom:5px;margin-bottom:4px">Annex B — Wear &amp; Tear Calculation</div>';
@@ -13628,18 +13835,22 @@ function buildTWAnnexHTML(caseId) {
     h += '<tr style="border-bottom:1px solid #e2e8f0">';
     h += '<td style="padding:4px 7px;color:#0f172a">' + esc(row.name || '—')
        + (row.guessed && row.category ? ' <span style="color:#b45309;font-size:9px">(category suggested, unconfirmed)</span>' : '') + '</td>';
-    h += '<td style="padding:4px 7px;color:' + (row.basis === 'necessity' ? '#0f766e' : row.basis === 'review' ? '#dc2626' : '#475569') + '">'
-       + esc(twBasisShort(row.basis)) + '</td>';
+    var _out = row.reason === 'outside-window';
+    h += '<td style="padding:4px 7px;color:' + (_out ? '#dc2626' : row.basis === 'necessity' ? '#0f766e' : row.basis === 'review' ? '#dc2626' : '#475569') + '">'
+       + esc(_out ? (row.window === 'before-wait' ? 'bought before cover started' : 'bought after the bag arrived')
+                  : twBasisShort(row.basis)) + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + esc(row.purchaseDate || '—') + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'owned' ? (row.ageMonths == null ? '—' : esc(String(row.ageMonths))) : 'n/a') + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + (row.basis === 'owned' ? esc(row.category || '—') : 'n/a') + '</td>';
     h += '<td style="padding:4px 7px;color:#475569">' + esc(row.band || '—') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved?'#475569':'#dc2626') + '">' + _twPct(row.rate) + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:#0f172a">' + row.cost.toFixed(2) + '</td>';
-    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.basis === 'necessity' ? '#0f766e' : row.resolved?'#b45309':'#dc2626') + '">'
-       + (row.basis === 'necessity' ? 'at cost' : row.resolved ? '\u2212' + row.deducted.toFixed(2) : '\u2014') + '</td>';
+    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (_out ? '#dc2626' : row.basis === 'necessity' ? '#0f766e' : row.resolved?'#b45309':'#dc2626') + '">'
+       + (_out ? '\u2014' : row.basis === 'necessity' ? 'at cost' : row.resolved ? '\u2212' + row.deducted.toFixed(2) : '\u2014') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved?'#1a2a72':'#dc2626') + '">'
-       + (row.resolved ? row.currentValue.toFixed(2) : row.basis === 'review' ? 'necessity?' : 'not assessed') + '</td>';
+       + (row.resolved ? row.currentValue.toFixed(2)
+                       : _out ? 'outside the window'
+                       : row.basis === 'review' ? 'necessity?' : 'not assessed') + '</td>';
     h += '</tr>';
   });
   h += '</tbody></table>';
@@ -13647,6 +13858,10 @@ function buildTWAnnexHTML(caseId) {
   h += '<div style="margin-top:8px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">';
   var lines = [['Total full price, before wear & tear', r.totalInitial, false]];
   if(r.necessities) lines.push([r.necessities + ' emergency necessity item(s), paid at cost', r.necessityCost, false]);
+  if(r.caps && r.caps.perDayCut > 0) lines.push(['   less the daily cap of ' + _twMoney(r.settings.perDay), -r.caps.perDayCut, false]);
+  if(r.caps && r.caps.limitCut > 0) lines.push(['   less the benefit limit of ' + _twMoney(r.settings.limit), -r.caps.limitCut, false]);
+  if(r.caps && r.caps.capped) lines.push(['   necessities payable after those limits', r.caps.net, false]);
+  if(r.outsideWindow) lines.push([r.outsideWindow + ' bought outside the cover window, excluded below', r.outsideWindowCost, false]);
   if(r.pendingNecessity) lines.push([r.pendingNecessity + ' bought after the loss — necessity not established, excluded below', r.pendingNecessityCost, false]);
   if(r.unresolved) {
     lines.push([r.unresolved + ' item(s) not yet assessed — excluded below', r.unresolvedCost, false]);
@@ -13677,13 +13892,13 @@ function buildTWRows(caseId) {
   var c = getC(caseId); if(!c) return [];
   var items = twItemsFor(c);
   if(!items.length) return [];
-  var r = twCalculate(items);
+  var r = twCalculate(items, twDelaySettings(c));
 
   // Both amounts sit on every row: the full price before any deduction, the
   // euro amount taken off, and what is payable after it. Nobody downstream
   // should have to subtract one column from another to see what was deducted.
   var HEAD = ['Case','Patient','Date of loss','Item','Settled as','Purchase date','Age (months)','Category',
-    'Category confirmed','Age band','Wear & tear %','Full price EUR','Wear & tear deducted EUR',
+    'Category confirmed','Age band','Wear & tear %','Cover window','Full price EUR','Wear & tear deducted EUR',
     'Payable after W&T EUR','Imported from'];
   var I_FULL = HEAD.indexOf('Full price EUR'),
       I_DED  = HEAD.indexOf('Wear & tear deducted EUR'),
@@ -13693,14 +13908,22 @@ function buildTWRows(caseId) {
   r.rows.forEach(function(row) {
     var rep = row.basis !== 'owned';
     rows.push([c.caseNum || '', c.patient || '', c.dol || '', row.name,
-      twBasisShort(row.basis),
+      row.reason === 'outside-window'
+        ? (row.window === 'before-wait' ? 'bought before cover started - not payable'
+                                        : 'bought after the bag arrived - not payable')
+        : twBasisShort(row.basis),
       row.purchaseDate,
       rep ? 'n/a' : row.ageMonths == null ? '' : row.ageMonths,
       rep ? 'n/a' : row.category,
       rep ? 'n/a' : row.category ? (row.guessed ? 'no - suggested' : 'yes') : 'no - not chosen',
       row.band, rep ? '' : row.rate == null ? '' : (row.rate * 100).toFixed(1),
+      row.basis === 'necessity' || row.reason === 'outside-window'
+        ? ({ ok:'inside the cover window', uncertain:'UNCERTAIN - no time on the receipt',
+             'before-wait':'BEFORE cover started', 'after-delivery':'AFTER the bag arrived',
+             unknown:'not checked - no delay dates set' }[row.window] || '')
+        : 'n/a',
       row.cost.toFixed(2),
-      row.basis === 'necessity' ? '0.00' : row.resolved ? row.deducted.toFixed(2) : '',
+      row.reason === 'outside-window' ? '' : row.basis === 'necessity' ? '0.00' : row.resolved ? row.deducted.toFixed(2) : '',
       row.resolved ? row.currentValue.toFixed(2) : '',
       row.source ? 'receipt line ' + row.source : 'entered by hand']);
   });
@@ -13714,6 +13937,10 @@ function buildTWRows(caseId) {
   rows.push([]);
   rows.push(total('Total full price, all items', I_FULL, r.totalInitial));
   if(r.necessities) rows.push(total('Emergency necessities, paid at cost (' + r.necessities + ' items)', I_FULL, r.necessityCost));
+  if(r.caps && r.caps.perDayCut > 0) rows.push(total('Less the daily cap', I_FULL, -r.caps.perDayCut));
+  if(r.caps && r.caps.limitCut > 0) rows.push(total('Less the delayed-baggage benefit limit', I_FULL, -r.caps.limitCut));
+  if(r.caps && r.caps.capped) rows.push(total('Necessities payable after the benefit limits', I_FULL, r.caps.net));
+  if(r.outsideWindow) rows.push(total('Bought outside the cover window (' + r.outsideWindow + ' items)', I_FULL, r.outsideWindowCost));
   if(r.pendingNecessity) rows.push(total('Bought after the loss, necessity NOT established (' + r.pendingNecessity + ' items)', I_FULL, r.pendingNecessityCost));
   if(r.unresolved) {
     rows.push(total('Not yet assessed (' + r.unresolved + ' items)', I_FULL, r.unresolvedCost));

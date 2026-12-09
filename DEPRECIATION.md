@@ -68,28 +68,57 @@ Change any item with the **Settled as** dropdown. Switching away from *owned*
 clears the age and category; switching back asks for them again rather than
 depreciating on stale values.
 
-### Three limits the evaluation is made to apply
+### The benefit's own limits, applied by the app
 
-The necessities benefit is narrow, and these are easy to miss:
+The necessities benefit is narrow, and these are policy terms with real
+numbers — so the app applies them rather than only asking the evaluation to.
+Open **Delay benefit** in the panel toolbar and fill in what the policy
+schedule says:
 
-- **Its own sub-limit**, far smaller than the baggage sum insured (in the
-  Lloyd's wording checked: £150/300/450, against £750 per item and £5,000
-  total for baggage).
-- **The waiting period** — commonly the baggage must be delayed **more than
-  12 hours** from arrival at the outward destination, evidenced by the
-  carrier's PIR or delay report, and many wordings cover the outward journey
-  only. If it was not met, the necessities are not payable at all.
-- **The offset rule.** Standard wording provides that *"any amounts paid,
-  other than hire charges, shall be deducted from the total of any claim
-  payable under this section if the baggage proves to be permanently lost"*.
-  So necessities already paid on a delay must come **off** any later
-  lost-baggage settlement on the same claim. The evaluation is told to check
-  this every time, so the same loss is not paid twice.
+| Field | What it does |
+|---|---|
+| **Benefit limit (€)** | caps the necessities total |
+| **Cap per 24h (€)** | where the policy has one, caps each day separately |
+| **Delay began** | when the insured was left without the bag (defaults to the date of loss) |
+| **Waiting period (h)** | how long before cover starts (default 12) |
+| **Bag delivered** | when cover ends; blank means still missing |
 
-The evaluation is also told to test each necessity for **proportionality** — a
-high-value "necessity" bought during a short delay is not reasonable — and
-never to combine the three bases in one subtotal, since they are different
-benefits with different limits.
+**Leave a field blank and that limit is not applied.** Nothing is ever capped
+or refused on a guess, and the evaluation is told explicitly when a limit was
+not entered so it finds it in the schedule itself.
+
+**The cover window.** A purchase made before the waiting period had run is
+commonly not reimbursed at all, and one made after the bag arrived was not
+caused by the delay. Both are excluded from the payable total and shown with
+the reason. Where a receipt carries **no printed time** and falls on the
+opening or closing day, the app reports it as **UNCERTAIN** rather than
+guessing either way — refusing a valid purchase on an assumed clock time
+would be as wrong as paying one that was never covered.
+
+**The order the caps run in** is the standard one: the daily cap first, then
+the benefit limit, then the policy excess on top. The arithmetic is shown
+rather than just the answer — in the panel, the annex, the spreadsheet and the
+evaluation:
+
+```
+3 emergency necessities, paid at cost        €350.00
+  less the daily cap on 2 day(s)             −€150.00
+  necessities payable                         €200.00
+```
+
+### What stays with the evaluation
+
+There is **no per-item price cap** in the wordings — "immediate necessities"
+is a test of *need*, not of price. So a high-value purchase is not refused by
+the app on its price; the evaluation is told to test each necessity for
+**proportionality** against the necessities wording — a high-value
+"necessity" bought during a short delay is not reasonable — and never to
+combine the three bases in one subtotal, since they are different benefits
+with different limits.
+
+The **offset rule** also stays with the evaluation: standard wording deducts
+necessities already paid from any later lost-baggage settlement on the same
+claim, so the same loss is not paid twice.
 
 ## Both amounts, every time
 
@@ -237,7 +266,7 @@ different line, which could duplicate one item and skip another.
 npm run test:tw
 ```
 
-122 checks. The ones worth knowing about:
+145 checks. The ones worth knowing about:
 
 - The rate table is compared cell by cell against a second, independent
   transcription of the sheet, so a future edit cannot quietly drift from it.
@@ -262,8 +291,17 @@ npm run test:tw
 - A perfume, watch, camera, alcohol or souvenir bought during the delay is
   proved to be neither paid at cost nor depreciated, but held for a decision;
   bypassing the necessity test fails seven checks.
-- The standing rules are checked to still carry the necessities-only rule, the
-  offset rule and the waiting period — none of which any UI assertion reaches.
+- The standing rules are checked to still carry the cover-window rule, the
+  necessities-only rule, the daily cap, the offset rule and the waiting
+  period — none of which any UI assertion reaches.
+- The daily cap is proved to apply per day rather than to the total, and the
+  benefit limit to apply after it, in that order.
+- A receipt with no printed time on the opening or closing day is proved to
+  report UNCERTAIN rather than resolve either way.
+- With no limits entered, the calculator is proved to behave exactly as it did
+  before — nothing capped, nothing excluded.
+- An out-of-window purchase is proved never to be labelled "paid at cost" in
+  the annex or the spreadsheet.
 - A same-day purchase is proved to default to *owned*, so the behaviour at
   that ambiguous boundary is deliberate rather than accidental.
 - Switching an item back to *owned* is proved to leave it unassessable until

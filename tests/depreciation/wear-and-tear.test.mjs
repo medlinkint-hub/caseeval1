@@ -562,6 +562,123 @@ check('switching back leaves the item needing a fresh age and category',
   switched.backToOwned.ageMonths === '' && back.resolved === false && back.currentValue === null,
   JSON.stringify({ item: switched.backToOwned, resolved: back.resolved, payable: back.currentValue }));
 
+// ── 11d. The benefit's own limits: window, daily cap, sub-limit ─
+// Policy terms with real numbers, so the app applies them rather than only
+// asking the evaluation to.
+const win = await page.evaluate(() => {
+  const st = { limit: 300, perDay: 0, start: '2026-06-15', waitHours: 12, delivered: '2026-06-20' };
+  const w = (d, t) => twWindowStatus(d, t, st);
+  return {
+    dayBefore: w('2026-06-14', ''), sameDayNoTime: w('2026-06-15', ''),
+    sameDayEarly: w('2026-06-15', '08:00'), sameDayLate: w('2026-06-15', '18:00'),
+    nextDay: w('2026-06-16', ''), deliveryDay: w('2026-06-20', ''),
+    afterDelivery: w('2026-06-21', ''), noDate: w('', ''),
+    noSettings: twWindowStatus('2026-06-16', '', null),
+  };
+});
+check('a purchase before the waiting period has run is outside the window',
+  win.dayBefore === 'before-wait' && win.sameDayEarly === 'before-wait', JSON.stringify(win));
+check('a purchase once the waiting period has run is inside it',
+  win.sameDayLate === 'ok' && win.nextDay === 'ok', JSON.stringify(win));
+check('a purchase after the bag was delivered is outside the window',
+  win.afterDelivery === 'after-delivery', String(win.afterDelivery));
+check('a receipt with no time on an opening or closing day is UNCERTAIN, not guessed',
+  win.sameDayNoTime === 'uncertain' && win.deliveryDay === 'uncertain', JSON.stringify(win));
+check('nothing is judged when the delay dates were never entered',
+  win.noSettings === 'unknown' && win.noDate === 'unknown', JSON.stringify(win));
+
+const caps = await page.evaluate(() => {
+  const items = [
+    { name: 'Day1 a', cost: 80, basis: 'necessity', purchaseDate: '2026-06-16' },
+    { name: 'Day1 b', cost: 70, basis: 'necessity', purchaseDate: '2026-06-16' },
+    { name: 'Day2', cost: 200, basis: 'necessity', purchaseDate: '2026-06-17' },
+    { name: 'Too early', cost: 50, basis: 'necessity', purchaseDate: '2026-06-15', purchaseTime: '08:00' },
+    { name: 'Laptop', cost: 1000, ageMonths: 30, category: 'Electronic Equipment', basis: 'owned' },
+  ];
+  const base = { start: '2026-06-15', waitHours: 12, delivered: '' };
+  return {
+    capped:   twCalculate(items, Object.assign({ limit: 300, perDay: 100 }, base)),
+    limitOnly: twCalculate(items, Object.assign({ limit: 200, perDay: 0 }, base)),
+    none:     twCalculate(items, Object.assign({ limit: 0, perDay: 0 }, base)),
+    unset:    twCalculate(items),
+  };
+});
+check('a purchase outside the window is excluded from the necessities',
+  caps.capped.outsideWindow === 1 && caps.capped.outsideWindowCost === 50 &&
+  caps.capped.necessities === 3 && caps.capped.necessityCost === 350,
+  JSON.stringify({ out: caps.capped.outsideWindow, nec: caps.capped.necessities }));
+check('the daily cap is applied per day, not to the total',
+  caps.capped.caps.perDayCut === 150 && caps.capped.caps.days.length === 2 &&
+  caps.capped.caps.days[0].over === 50 && caps.capped.caps.days[1].over === 100,
+  JSON.stringify(caps.capped.caps.days));
+check('the benefit limit is applied after the daily cap, not before',
+  caps.capped.caps.net === 200 && caps.capped.caps.limitCut === 0,
+  JSON.stringify(caps.capped.caps));
+check('the benefit limit alone caps the total',
+  caps.limitOnly.caps.perDayCut === 0 && caps.limitOnly.caps.limitCut === 150 &&
+  caps.limitOnly.caps.net === 200, JSON.stringify(caps.limitOnly.caps));
+check('with no limits entered nothing is capped',
+  caps.none.caps.capped === false && caps.none.caps.net === 350, JSON.stringify(caps.none.caps));
+check('with no settings at all the calculator behaves as before',
+  caps.unset.caps.capped === false && caps.unset.outsideWindow === 0 && caps.unset.caps.gross === 400,
+  JSON.stringify({ caps: caps.unset.caps, out: caps.unset.outsideWindow }));
+check('an out-of-window purchase adds nothing to the wear & tear deduction',
+  Math.abs(caps.capped.deduction - 300) < 1e-9, String(caps.capped.deduction));
+
+const capPrompt = await page.evaluate(() => {
+  const caseId = 'tw-caps';
+  CASES = [{ id: caseId, caseNum: 'MAP-1807', patient: 'Caps Patient', dol: '2026-06-15',
+    dbLimit: 300, dbPerDay: 100, delayStart: '2026-06-15', waitHours: 12, bagDelivered: '',
+    twItems: [
+      { name: 'Day1 a', cost: 80, basis: 'necessity', purchaseDate: '2026-06-16' },
+      { name: 'Day1 b', cost: 70, basis: 'necessity', purchaseDate: '2026-06-16' },
+      { name: 'Too early', cost: 50, basis: 'necessity', purchaseDate: '2026-06-15', purchaseTime: '08:00' },
+    ] }];
+  return { prompt: buildTWBlock(caseId), annex: buildTWAnnexHTML(caseId), sheet: buildTWRows(caseId),
+           panel: renderTWPanel(getC(caseId)) };
+});
+check('the evaluation is given the cap arithmetic, not just a total',
+  /Daily cap of EUR 100\.00/.test(capPrompt.prompt) &&
+  /2026-06-16: spent EUR 150\.00 against a cap of EUR 100\.00 — EUR 50\.00 over/.test(capPrompt.prompt),
+  (capPrompt.prompt.match(/Daily cap[^\n]*/) || ['not found'])[0]);
+check('the evaluation is told the figure after the limits and that the excess still applies',
+  /NECESSITIES PAYABLE AFTER THE BENEFIT LIMITS: EUR 100\.00/.test(capPrompt.prompt) &&
+  /excess still applies/.test(capPrompt.prompt),
+  (capPrompt.prompt.match(/NECESSITIES PAYABLE[^\n]*/) || ['not found'])[0]);
+check('the evaluation is told not to recompute the limits',
+  /do not recompute them/.test(capPrompt.prompt), 'missing');
+check('the evaluation is told which cover window was used',
+  /COVER WINDOW USED: from 2026-06-15 plus a waiting period of 12 hour\(s\)/.test(capPrompt.prompt),
+  (capPrompt.prompt.match(/COVER WINDOW USED[^\n]*/) || ['not found'])[0]);
+check('the evaluation is told why an early purchase was excluded',
+  /OUTSIDE THE COVER WINDOW/.test(capPrompt.prompt) &&
+  /BEFORE the policy waiting period had run/.test(capPrompt.prompt), 'missing');
+check('an out-of-window purchase is never labelled "paid at cost"',
+  /bought before cover started/.test(capPrompt.annex) &&
+  !/Too early[\s\S]{0,200}?at cost/.test(capPrompt.annex),
+  'annex still calls it paid at cost');
+check('the spreadsheet marks it not payable rather than at cost',
+  capPrompt.sheet.some(r => r[4] === 'bought before cover started - not payable'),
+  JSON.stringify(capPrompt.sheet.map(r => r[4])));
+check('the annex and the panel both show the limits being applied',
+  /less the daily cap/.test(capPrompt.annex) && /less the daily cap/.test(capPrompt.panel),
+  'cap arithmetic missing from annex or panel');
+const cHead = capPrompt.sheet[0], iWin = cHead.indexOf('Cover window');
+check('the spreadsheet records each purchase against the cover window',
+  iWin > -1 && capPrompt.sheet.some(r => r[iWin] === 'BEFORE cover started') &&
+  capPrompt.sheet.some(r => r[iWin] === 'inside the cover window'), cHead.join(' | '));
+
+// Nothing entered: the app must say so rather than cap on a guess.
+const unsetPrompt = await page.evaluate(() => {
+  CASES = [{ id: 'tw-unset', caseNum: 'MAP-1808', patient: 'P', dol: '',
+    twItems: [{ name: 'Toothpaste', cost: 8, basis: 'necessity', purchaseDate: '2026-06-17' }] }];
+  return buildTWBlock('tw-unset');
+});
+check('an unset benefit limit is reported rather than assumed',
+  /benefit limit has not been entered on this case/.test(unsetPrompt), 'missing note');
+check('an unset delay start is reported rather than assumed',
+  /no delay start date has been entered/.test(unsetPrompt), 'missing note');
+
 // ── 12. The two annexes stay separate in the saved report ───────
 // Annex B is computed from the rate card, not read off a document, so it must
 // not sit under Annex A's heading or its "every figure read from the
@@ -669,9 +786,11 @@ const consumers = [
 ];
 // The standing evaluation rules, which no UI assertion can reach.
 const rules = [
-  ['necessities-only rule (8a)', /8a\. DELAYED BAGGAGE — NECESSITIES ONLY/],
+  ['cover-window rule (8a)', /8a\. DELAYED BAGGAGE — THE COVER WINDOW/],
+  ['necessities-only rule (8b)', /8b\. DELAYED BAGGAGE — NECESSITIES ONLY/],
   ['the offset rule', /shall be deducted from the total of any claim payable under this section/],
   ['the waiting period', /delayed more than 12 hours from arrival/],
+  ['the per-24h cap', /CAP PER 24 HOURS/],
   ['output section 9b', /9b\. WEAR AND TEAR \/ DEPRECIATION/],
 ];
 const missingRules = rules.filter(([, re]) => !re.test(src)).map(([n]) => n);
