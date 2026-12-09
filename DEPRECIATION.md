@@ -26,6 +26,26 @@ Open a case → the **⚖ Wear & Tear / Depreciation** card, under Financial.
 Set the case's **Date of Loss** before importing — every age is measured
 against it. Without it, ages are left blank for you to type in months.
 
+## Both amounts, every time
+
+Every item shows **three** figures side by side, in every output — the panel,
+the evaluation, the saved report, the PDF, the CSV and the Excel sheet:
+
+| | |
+|---|---|
+| **Full price (€)** | what the item cost, before anything is taken off |
+| **Less W&T (€)** | the wear & tear deducted, in euros |
+| **Payable (€)** | what is payable after the deduction |
+
+The three always reconcile: full price − deducted = payable. The totals read
+the same way: total full price, less wear & tear, payable after wear & tear.
+Nobody reading an evaluation or an annex should have to subtract one column
+from another to see what came off what, and a claimant querying a deduction
+can be shown the euro amount directly.
+
+An item that cannot be assessed yet shows no deducted amount at all — not a
+zero, which would read as "nothing was deducted".
+
 ## The rate card
 
 Eight age bands × five categories, exactly as the workbook supplies them:
@@ -110,7 +130,7 @@ quotes money, so none of them can disagree with the others:
 
 | Where | What it gets |
 |---|---|
-| The AI evaluation | `buildTWBlock()` — the per-item table, the totals and the deduction, as established fact the model is told not to recompute |
+| The AI evaluation | `buildTWBlock()` — the per-item table with all three amounts, the totals and the deduction, as established fact the model is told not to recompute |
 | The case chat | the same block, so "calculate the eligible amount" answers on depreciated values rather than purchase prices |
 | The saved evaluation report | **Annex B**, on its own page, with its own CSV download |
 | The evaluation PDF | Annex A and Annex B together |
@@ -134,7 +154,7 @@ different line, which could duplicate one item and skip another.
 npm run test:tw
 ```
 
-77 checks. The ones worth knowing about:
+88 checks. The ones worth knowing about:
 
 - The rate table is compared cell by cell against a second, independent
   transcription of the sheet, so a future edit cannot quietly drift from it.
@@ -149,6 +169,11 @@ npm run test:tw
   Jewellery, not Clothing.
 - An incomplete stored rate card is refused rather than partly applied.
 - Item text that starts with `=` cannot run as a formula in Excel.
+- Full price minus the amount deducted is proved to equal the payable figure,
+  and all three are proved present in the panel, the prompt, the annex and the
+  spreadsheet.
+- Each spreadsheet total is proved to sit under its own column, so inserting a
+  column cannot misalign them.
 - Annex B is proved to sit outside Annex A's heading and note, with its own
   download, on its own page.
 - Re-importing after the receipts are re-extracted in a different order is

@@ -2066,7 +2066,8 @@ MANDATORY FINANCIAL CALCULATION:
 
 9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
 Include this section whenever a WEAR & TEAR / DEPRECIATION block appears in the case data; otherwise write "Not applicable - no personal-effects items listed" and move on.
-- Reproduce the per-item table exactly as computed: item, purchase date, age in months, category, age band, wear and tear percentage, purchase cost, depreciated value. Do not recompute a band or a percentage.
+- Reproduce the per-item table exactly as computed, and for EVERY item give BOTH amounts side by side: the FULL PURCHASE PRICE before any deduction, the WEAR AND TEAR AMOUNT deducted in euros, and the PAYABLE figure after it - never only the end figure. Columns: item, purchase date, age in months, category, age band, wear and tear percentage, full price, wear and tear deducted, payable. Do not recompute a band or a percentage.
+- State the three totals the same way: the total full price of all listed items, the total wear and tear deducted, and the total payable after it. Anyone reading the evaluation must be able to see what came off what without doing any arithmetic.
 - State the total initial cost, the value after wear and tear, and the wear and tear deduction. Call it the wear and tear deduction, never "deductible", so it is not confused with the policy excess.
 - Name the basis you are settling on: indemnity (depreciated) or new-for-old. Quote the policy wording that decides it. If the wording is not in the documents, settle on the depreciated figures and list the wording as PENDING INFORMATION.
 - List every item the block marks as not assessable, say what is missing (a category, a purchase date, or an age), and put it in PENDING INFORMATION. Do not value it at zero and do not value it at full cost.
@@ -12963,6 +12964,10 @@ function twCalculate(items) {
     if(resolved) { totalAfter += current; } else { unresolved++; unresolvedCost += cost; }
     rows.push({
       name: (it && it.name) || '',
+      // The euro amount taken off this item. Shown everywhere beside the full
+      // purchase price, so neither figure has to be worked out by hand and a
+      // claimant querying a deduction can see exactly what came off what.
+      deducted: resolved ? cost - current : null,
       category: (it && it.category) || '',
       ageMonths: (it && it.ageMonths !== '' && it.ageMonths != null) ? parseFloat(it.ageMonths) : null,
       purchaseDate: (it && it.purchaseDate) || '',
@@ -13158,6 +13163,8 @@ function twRecalc(caseId) {
     var b = document.getElementById('tw_band_' + i);
     var p = document.getElementById('tw_rate_' + i);
     var v = document.getElementById('tw_val_' + i);
+    var dd = document.getElementById('tw_ded_' + i);
+    if(dd) { dd.textContent = row.resolved ? '−' + _twMoney(row.deducted) : '—'; dd.style.color = row.resolved ? '#b45309' : '#dc2626'; }
     if(b) b.textContent = row.band || '—';
     if(p) { p.textContent = _twPct(row.rate); p.style.color = row.resolved ? 'var(--tx2)' : '#dc2626'; }
     if(v) { v.textContent = row.resolved ? _twMoney(row.currentValue) : 'needs a category'; v.style.color = row.resolved ? 'var(--navy)' : '#dc2626'; }
@@ -13167,17 +13174,23 @@ function twRecalc(caseId) {
 }
 
 function _twTotalsHTML(r) {
+  var line = function(label, value, colour) {
+    return '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px'
+         + (colour ? ';color:' + colour : '') + '"><span' + (colour ? '' : ' style="color:var(--tx2)"') + '>'
+         + label + '</span><b style="font-family:monospace">' + value + '</b></div>';
+  };
   var h = '';
-  h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px"><span style="color:var(--tx2)">Total initial cost</span><b style="font-family:monospace">' + _twMoney(r.totalInitial) + '</b></div>';
+  h += line('Total full price, before wear &amp; tear', _twMoney(r.totalInitial));
   if(r.unresolved) {
-    h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px;color:#dc2626"><span>' + r.unresolved + ' item' + (r.unresolved===1?'':'s') + ' not yet assessed</span><b style="font-family:monospace">' + _twMoney(r.unresolvedCost) + '</b></div>';
-    h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px"><span style="color:var(--tx2)">Assessed items, at cost</span><b style="font-family:monospace">' + _twMoney(r.resolvedInitial) + '</b></div>';
+    h += line(r.unresolved + ' item' + (r.unresolved===1?'':'s') + ' not yet assessed', _twMoney(r.unresolvedCost), '#dc2626');
+    h += line('Assessed items, at full price', _twMoney(r.resolvedInitial));
   }
-  h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--bor2)"><span style="color:var(--tx2)">Value after wear &amp; tear</span><b style="font-family:monospace">' + _twMoney(r.totalAfter) + '</b></div>';
+  h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--bor2);color:#b45309">'
+     + '<span>Less wear &amp; tear</span><b style="font-family:monospace">\u2212' + _twMoney(r.deduction) + '</b></div>';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:6px;background:#1a2a72;border-radius:6px;color:#fff">';
-  h += '<span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Wear &amp; tear deduction</span>';
-  h += '<b style="font-family:monospace;font-size:15px">' + _twMoney(r.deduction) + '</b></div>';
-  h += '<div style="font-size:10px;color:var(--tx3);margin-top:5px">The workbook calls this line “Deductible”. Renamed here so it is not read as the policy excess — this is the wear &amp; tear write-down only.</div>';
+  h += '<span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Payable after wear &amp; tear</span>';
+  h += '<b style="font-family:monospace;font-size:15px">' + _twMoney(r.totalAfter) + '</b></div>';
+  h += '<div style="font-size:10px;color:var(--tx3);margin-top:5px">The workbook calls the deducted line “Deductible”. Renamed here so it is not read as the policy excess — this is the wear &amp; tear write-down only, and any excess still applies on top.</div>';
   return h;
 }
 
@@ -13230,8 +13243,8 @@ function renderTWPanel(c) {
   h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">';
   h += '<table style="width:100%;border-collapse:collapse;font-size:11px;min-width:720px">';
   h += '<thead><tr style="background:var(--bg3)">'
-     + ['Item','Purchase cost (€)','Purchased','Age','Category','Band','T&amp;W','Current value',''].map(function(t,i){
-         return '<th style="text-align:' + (i===1||i===6||i===7?'right':'left') + ';padding:6px 7px;border-bottom:1px solid var(--bor2);font-weight:700;color:var(--tx2);white-space:nowrap">' + t + '</th>';
+     + ['Item','Full price (€)','Purchased','Age','Category','Band','T&amp;W %','Less W&amp;T (€)','Payable (€)',''].map(function(t,i){
+         return '<th style="text-align:' + (i===1||i===6||i===7||i===8?'right':'left') + ';padding:6px 7px;border-bottom:1px solid var(--bor2);font-weight:700;color:var(--tx2);white-space:nowrap">' + t + '</th>';
        }).join('')
      + '</tr></thead><tbody>';
 
@@ -13267,6 +13280,7 @@ function renderTWPanel(c) {
     // Derived
     h += '<td id="tw_band_' + i + '" style="padding:4px 7px;color:var(--tx3);white-space:nowrap">' + esc(row.band || '—') + '</td>';
     h += '<td id="tw_rate_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved ? 'var(--tx2)' : '#dc2626') + '">' + _twPct(row.rate) + '</td>';
+    h += '<td id="tw_ded_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved ? '#b45309' : '#dc2626') + '">' + (row.resolved ? '−' + _twMoney(row.deducted) : '—') + '</td>';
     h += '<td id="tw_val_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved ? 'var(--navy)' : '#dc2626') + '">' + (row.resolved ? _twMoney(row.currentValue) : 'needs a category') + '</td>';
     // Remove
     h += '<td style="padding:4px 6px"><button onclick="twRemoveItem(\'' + q(cid) + '\',' + i + ')" title="Remove item"'
@@ -13360,18 +13374,21 @@ function buildTWBlock(caseId) {
          + ' | Age: ' + (row.ageMonths == null ? 'NOT ESTABLISHED' : row.ageMonths + ' months')
          + ' | Category: ' + (row.category || 'NOT CHOSEN') + (row.guessed ? ' (SUGGESTED from the description, NOT yet confirmed by a handler)' : '') + '\n';
     out += row.resolved
-      ? '   Band: ' + row.band + ' | Wear & tear: ' + (row.rate * 100).toFixed(1) + '% | Depreciated value: EUR ' + row.currentValue.toFixed(2) + '\n'
+      ? '   Band: ' + row.band + ' | Wear & tear: ' + (row.rate * 100).toFixed(1) + '%'
+        + ' | FULL PRICE: EUR ' + row.cost.toFixed(2)
+        + ' | LESS WEAR & TEAR: EUR ' + row.deducted.toFixed(2)
+        + ' | PAYABLE: EUR ' + row.currentValue.toFixed(2) + '\n'
       : '   CANNOT BE DEPRECIATED YET — ' + (row.category ? 'the age is not established' : 'no category has been chosen') + '. Put this item in PENDING INFORMATION; do not apply a percentage to it and do not treat it as worth nothing.\n';
   });
 
   out += '\nTOTALS\n';
-  out += '  Total initial cost of the listed items: EUR ' + r.totalInitial.toFixed(2) + '\n';
+  out += '  Total FULL PRICE of the listed items: EUR ' + r.totalInitial.toFixed(2) + '\n';
   if(r.unresolved) {
     out += '  Not yet assessable (' + r.unresolved + ' item(s)): EUR ' + r.unresolvedCost.toFixed(2) + ' — excluded from the figures below\n';
     out += '  Assessed items, at cost: EUR ' + r.resolvedInitial.toFixed(2) + '\n';
   }
-  out += '  Value after wear & tear: EUR ' + r.totalAfter.toFixed(2) + '\n';
   out += '  WEAR & TEAR DEDUCTION: EUR ' + r.deduction.toFixed(2) + '\n';
+  out += '  PAYABLE AFTER WEAR & TEAR: EUR ' + r.totalAfter.toFixed(2) + '\n';
   out += '  (This is the wear & tear write-down only. It is NOT the policy deductible/excess — apply any excess separately.)\n';
 
   var nm = twNonMonotonic(rates);
@@ -13399,7 +13416,7 @@ function buildTWAnnexHTML(caseId) {
 
   h += '<table style="width:100%;border-collapse:collapse;font-size:10px">';
   h += '<thead><tr style="background:#f1f5f9">'
-     + ['Item','Purchased','Age (mo)','Category','Band','T&amp;W','Cost (€)','After T&amp;W (€)'].map(function(t,i){
+     + ['Item','Purchased','Age (mo)','Category','Band','T&amp;W %','Full price (€)','Less W&amp;T (€)','Payable (€)'].map(function(t,i){
          return '<th style="text-align:' + (i>=5?'right':'left') + ';padding:5px 7px;border-bottom:1px solid #cbd5e1;font-weight:700;color:#334155">' + t + '</th>';
        }).join('') + '</tr></thead><tbody>';
   r.rows.forEach(function(row) {
@@ -13412,6 +13429,8 @@ function buildTWAnnexHTML(caseId) {
     h += '<td style="padding:4px 7px;color:#475569">' + esc(row.band || '—') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved?'#475569':'#dc2626') + '">' + _twPct(row.rate) + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:#0f172a">' + row.cost.toFixed(2) + '</td>';
+    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved?'#b45309':'#dc2626') + '">'
+       + (row.resolved ? '\u2212' + row.deducted.toFixed(2) : '\u2014') + '</td>';
     h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved?'#1a2a72':'#dc2626') + '">'
        + (row.resolved ? row.currentValue.toFixed(2) : 'not assessed') + '</td>';
     h += '</tr>';
@@ -13419,19 +13438,19 @@ function buildTWAnnexHTML(caseId) {
   h += '</tbody></table>';
 
   h += '<div style="margin-top:8px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">';
-  var lines = [['Total initial cost', r.totalInitial, false]];
+  var lines = [['Total full price, before wear & tear', r.totalInitial, false]];
   if(r.unresolved) {
     lines.push([r.unresolved + ' item(s) not yet assessed — excluded below', r.unresolvedCost, false]);
-    lines.push(['Assessed items, at cost', r.resolvedInitial, false]);
+    lines.push(['Assessed items, at full price', r.resolvedInitial, false]);
   }
-  lines.push(['Value after wear & tear', r.totalAfter, false]);
-  lines.push(['Wear & tear deduction', r.deduction, true]);
+  lines.push(['Less wear & tear', r.deduction, false]);
+  lines.push(['Payable after wear & tear', r.totalAfter, true]);
   lines.forEach(function(l) {
     h += '<div style="display:flex;justify-content:space-between;padding:6px 11px;' + (l[2] ? 'background:#1a2a72;color:#fff;font-weight:700' : 'border-bottom:1px solid #e2e8f0;color:#334155') + ';font-size:11px">';
     h += '<span>' + esc(l[0]) + '</span><span style="font-family:monospace">€' + Number(l[1]).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div>';
   });
   h += '</div>';
-  h += '<div style="font-size:9px;color:#64748b;margin-top:5px;font-style:italic">The wear &amp; tear deduction is the depreciation write-down only; it is not the policy deductible/excess.</div>';
+  h += '<div style="font-size:9px;color:#64748b;margin-top:5px;font-style:italic">Every item shows its full purchase price, the wear &amp; tear deducted and the payable figure. The wear &amp; tear deduction is the depreciation write-down only; it is not the policy deductible/excess, which applies on top.</div>';
 
   var nm = twNonMonotonic();
   if(nm.length) {
@@ -13451,24 +13470,42 @@ function buildTWRows(caseId) {
   if(!items.length) return [];
   var r = twCalculate(items);
 
-  var rows = [['Case','Patient','Date of loss','Item','Purchase date','Age (months)','Category',
-    'Category confirmed','Age band','Wear & tear %','Purchase cost EUR','Value after T&W EUR','Imported from']];
+  // Both amounts sit on every row: the full price before any deduction, the
+  // euro amount taken off, and what is payable after it. Nobody downstream
+  // should have to subtract one column from another to see what was deducted.
+  var HEAD = ['Case','Patient','Date of loss','Item','Purchase date','Age (months)','Category',
+    'Category confirmed','Age band','Wear & tear %','Full price EUR','Wear & tear deducted EUR',
+    'Payable after W&T EUR','Imported from'];
+  var I_FULL = HEAD.indexOf('Full price EUR'),
+      I_DED  = HEAD.indexOf('Wear & tear deducted EUR'),
+      I_PAY  = HEAD.indexOf('Payable after W&T EUR');
+
+  var rows = [HEAD];
   r.rows.forEach(function(row) {
     rows.push([c.caseNum || '', c.patient || '', c.dol || '', row.name, row.purchaseDate,
       row.ageMonths == null ? '' : row.ageMonths, row.category,
       row.category ? (row.guessed ? 'no - suggested' : 'yes') : 'no - not chosen',
       row.band, row.rate == null ? '' : (row.rate * 100).toFixed(1),
-      row.cost.toFixed(2), row.resolved ? row.currentValue.toFixed(2) : '',
+      row.cost.toFixed(2),
+      row.resolved ? row.deducted.toFixed(2) : '',
+      row.resolved ? row.currentValue.toFixed(2) : '',
       row.source ? 'receipt line ' + row.source : 'entered by hand']);
   });
+
+  // Totals, placed by column name so inserting a column cannot misalign them.
+  var total = function(label, col, value) {
+    var t = HEAD.map(function(){ return ''; });
+    t[3] = label; t[col] = value.toFixed(2);
+    return t;
+  };
   rows.push([]);
-  rows.push(['', '', '', 'Total initial cost', '', '', '', '', '', '', r.totalInitial.toFixed(2), '', '']);
+  rows.push(total('Total full price, all items', I_FULL, r.totalInitial));
   if(r.unresolved) {
-    rows.push(['', '', '', 'Not yet assessed (' + r.unresolved + ' items)', '', '', '', '', '', '', r.unresolvedCost.toFixed(2), '', '']);
-    rows.push(['', '', '', 'Assessed items, at cost', '', '', '', '', '', '', r.resolvedInitial.toFixed(2), '', '']);
+    rows.push(total('Not yet assessed (' + r.unresolved + ' items)', I_FULL, r.unresolvedCost));
+    rows.push(total('Assessed items, at full price', I_FULL, r.resolvedInitial));
   }
-  rows.push(['', '', '', 'Value after wear & tear', '', '', '', '', '', '', '', r.totalAfter.toFixed(2), '']);
-  rows.push(['', '', '', 'Wear & tear deduction (not the policy excess)', '', '', '', '', '', '', '', r.deduction.toFixed(2), '']);
+  rows.push(total('Wear & tear deducted (not the policy excess)', I_DED, r.deduction));
+  rows.push(total('Payable after wear & tear', I_PAY, r.totalAfter));
   return rows;
 }
 
