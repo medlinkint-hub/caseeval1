@@ -4501,6 +4501,11 @@ async function sendCaseChat(presetText, caseId) {
   // ── Include extracted invoice/spreadsheet data in chat context ──
   var invBreakdown = (typeof buildInvoiceBreakdown === 'function') ? buildInvoiceBreakdown(id) : '';
   if(invBreakdown) caseContext += '\n\n' + invBreakdown;
+  // Without this, a chat question such as "calculate the eligible amount"
+  // answers at full purchase price on a baggage claim, because the chat would
+  // see the receipts but not the wear & tear already worked out on the case.
+  var twBlock = (typeof buildTWBlock === 'function') ? buildTWBlock(id) : '';
+  if(twBlock) caseContext += '\n\n' + twBlock;
 
   // ── Read any spreadsheet/XLS files from memory and include their content ──
   try {
@@ -5400,14 +5405,19 @@ function buildInvoiceCSV(caseId) {
 // saved to the case. It used to exist only inside exportEvalPDF, so the saved
 // report — the copy people open months later and send to an insurer — carried
 // the verdict with no itemised backing for the figures it rested on.
-function buildInvoiceAnnexHTML(caseId) {
+// skipTW returns only the invoice part, for callers that render the wear & tear
+// annex separately (the saved report gives each annex its own heading and its
+// own download). The PDF wants them concatenated, so it passes nothing.
+function buildInvoiceAnnexHTML(caseId, skipTW) {
   var invs = [];
   try { invs = getInvoices(caseId) || []; } catch(e) { invs = []; }
   // A case can have wear & tear items with no extracted receipts, so the
   // annex is still produced when only Annex B has anything to show.
   var _twAnnex = '';
-  try { if(typeof buildTWAnnexHTML === 'function') _twAnnex = buildTWAnnexHTML(caseId) || ''; }
-  catch(e) { console.warn('[T&W] annex failed, invoice annex kept:', e.message); }
+  if(!skipTW) {
+    try { if(typeof buildTWAnnexHTML === 'function') _twAnnex = buildTWAnnexHTML(caseId) || ''; }
+    catch(e) { console.warn('[T&W] annex failed, invoice annex kept:', e.message); }
+  }
   if(!invs.length) return _twAnnex;
 
   var invGrandEUR = 0;      // sum of all invoice totals in EUR
@@ -7942,7 +7952,10 @@ async function extractAllInvoices(caseId) {
 async function exportInvoicesXLSX(caseId) {
   var c = getC(caseId) || {};
   var invs = getInvoices(caseId);
-  if(!invs.length) { toast('No extracted receipts yet — click Extract first'); return; }
+  var twRows = (typeof buildTWRows === 'function') ? buildTWRows(caseId) : [];
+  // A case can have wear & tear items with no extracted receipts, so the
+  // workbook is still worth producing when only the workings exist.
+  if(!invs.length && !twRows.length) { toast('No extracted receipts yet — click Extract first'); return; }
   var header = ['Case','Patient','File','Merchant / provider','Document type','Purchase date','Time','Date as printed','Date confidence','Date note','Item','Item (original)','Category','Qty','Unit price','Item total','Item date (if different)','Currency','Item total EUR','Receipt total','Receipt total EUR','Card ending','Ref / invoice no.','Country','City','Notes'];
   var rows = [header];
   invs.forEach(function(inv){
@@ -7965,15 +7978,32 @@ async function exportInvoicesXLSX(caseId) {
     if(typeof XLSX === 'undefined') throw new Error('XLSX unavailable');
     var ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = header.map(function(h){ return {wch: Math.min(40, Math.max(10, h.length + 2))}; });
-    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Receipts');
+    var wb = XLSX.utils.book_new();
+    if(invs.length) XLSX.utils.book_append_sheet(wb, ws, 'Receipts');
+    if(twRows.length) {
+      var twWs = XLSX.utils.aoa_to_sheet(twRows);
+      twWs['!cols'] = (twRows[0] || []).map(function(h){ return {wch: Math.min(40, Math.max(10, String(h).length + 2))}; });
+      XLSX.utils.book_append_sheet(wb, twWs, 'Wear & tear');
+    }
     XLSX.writeFile(wb, fname + '.xlsx');
   } catch(e) {
     // Text from documents must not run as a spreadsheet formula when opened.
-    var csv = rows.map(function(r){ return r.map(function(x){ x = x==null ? '' : String(x); if(typeof x === 'string' && /^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x; return /[",\n;]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x; }).join(','); }).join('\r\n');
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8'})); a.download = fname + '.csv'; a.click();
+    var _ser = function(rs) {
+      return rs.map(function(r){ return r.map(function(x){ x = x==null ? '' : String(x); if(/^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x; return /[",\n;]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x; }).join(','); }).join('\r\n');
+    };
+    // One file can hold only one table, so the wear & tear workings follow the
+    // receipts under their own heading rather than being dropped.
+    var parts = [];
+    if(invs.length) parts.push(_ser(rows));
+    if(twRows.length) parts.push(_ser([['WEAR & TEAR WORKINGS']].concat(twRows)));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff'+parts.join('\r\n\r\n')], {type:'text/csv;charset=utf-8'})); a.download = fname + '.csv'; a.click();
   }
   var noDate = invs.filter(function(inv){ return !_invView(inv).date; }).length;
-  toast('⬇ Exported ' + invs.length + ' receipt(s)' + (noDate ? ' — ' + noDate + ' without a purchase date: check them' : ''), 7000);
+  var what = [];
+  if(invs.length) what.push(invs.length + ' receipt(s)');
+  // twRows carries a header row plus the totals block, so count the items.
+  if(twRows.length) what.push(twItemsFor(c).length + ' wear & tear item(s)');
+  toast('⬇ Exported ' + what.join(' and ') + (noDate ? ' — ' + noDate + ' without a purchase date: check them' : ''), 7000);
 }
 
 function renderInvoiceList(caseId, invoices) {
@@ -13023,8 +13053,12 @@ function twImportFromReceipts(caseId) {
     var cur = String(d.currency || inv.cur || '').toUpperCase();
     var curOk = !!cur && cur !== '?' && cur !== 'NULL';
     v.items.forEach(function(it, jj) {
-      var key = 'inv' + ii + ':' + jj;                 // one row per receipt line
-      if(seen[key]) return;                            // already imported
+      // Keyed on the receipt's filename, not its position in the list: a
+      // re-extraction can reorder the invoices, and a positional key would
+      // then point at a different line.
+      var key = (inv.filename || 'inv' + ii) + '#' + jj;
+      var legacyKey = 'inv' + ii + ':' + jj;           // keys written before that fix
+      if(seen[key] || seen[legacyKey]) return;         // already imported
       var gross = parseFloat(it.total);
       if(!isFinite(gross) || gross <= 0) return;       // nothing to depreciate
       var costEUR = (curOk && typeof toEUR === 'function') ? toEUR(gross, cur) : gross;
@@ -13409,10 +13443,12 @@ function buildTWAnnexHTML(caseId) {
   return h;
 }
 
-function buildTWCSV(caseId) {
-  var c = getC(caseId); if(!c) return '';
+// The wear & tear workings as rows, shared by the CSV and the Excel sheet so
+// the two cannot drift apart.
+function buildTWRows(caseId) {
+  var c = getC(caseId); if(!c) return [];
   var items = twItemsFor(c);
-  if(!items.length) return '';
+  if(!items.length) return [];
   var r = twCalculate(items);
 
   var rows = [['Case','Patient','Date of loss','Item','Purchase date','Age (months)','Category',
@@ -13433,6 +13469,12 @@ function buildTWCSV(caseId) {
   }
   rows.push(['', '', '', 'Value after wear & tear', '', '', '', '', '', '', '', r.totalAfter.toFixed(2), '']);
   rows.push(['', '', '', 'Wear & tear deduction (not the policy excess)', '', '', '', '', '', '', '', r.deduction.toFixed(2), '']);
+  return rows;
+}
+
+function buildTWCSV(caseId) {
+  var rows = buildTWRows(caseId);
+  if(!rows.length) return '';
 
   // Text read off a document must never run as a formula when the file is
   // opened in Excel, so anything starting with a formula character is quoted
@@ -16531,7 +16573,7 @@ function saveEvalAsDocument(caseId, evalText, decision) {
   // report that states an approved amount with no itemised backing cannot be
   // checked months later, or sent to an insurer who asks what the number is
   // made of. Same builder as the PDF export, so the two always agree.
-  var _annex = (typeof buildInvoiceAnnexHTML === 'function') ? buildInvoiceAnnexHTML(caseId) : '';
+  var _annex = (typeof buildInvoiceAnnexHTML === 'function') ? buildInvoiceAnnexHTML(caseId, true) : '';
   if(_annex) {
     html += '<div style="page-break-before:always;margin-top:22px">'
           + '<div style="font-size:14px;font-weight:700;color:#1a2a72;margin-bottom:4px">Annex A — Extracted amounts</div>'
@@ -16553,6 +16595,28 @@ function saveEvalAsDocument(caseId, evalText, decision) {
                    + '\u2b07 Download these amounts (CSV / Excel)</a>';
             })()
           + _annex
+          + '</div>';
+  }
+
+  // Annex B — wear & tear. Kept out of the Annex A block above: these figures
+  // are computed from the rate card, not read off a document, and an insurer
+  // querying a depreciation deduction wants this sheet on its own.
+  var _annexTW = '';
+  try { if(typeof buildTWAnnexHTML === 'function') _annexTW = buildTWAnnexHTML(caseId) || ''; }
+  catch(e) { console.warn('[T&W] report annex failed:', e.message); }
+  if(_annexTW) {
+    html += '<div style="page-break-before:always;margin-top:22px">'
+          + (function(){
+              var csv = (typeof buildTWCSV === 'function') ? buildTWCSV(caseId) : '';
+              if(!csv) return '';
+              var b64 = btoa(unescape(encodeURIComponent('\ufeff' + csv)));
+              var csvName = 'Wear_and_tear_' + (c.caseNum || caseId) + '_' + today.toISOString().slice(0,10) + '.csv';
+              return '<a download="' + E(csvName) + '" href="data:text/csv;charset=utf-8;base64,' + b64 + '" '
+                   + 'style="display:inline-block;margin-bottom:12px;padding:7px 14px;background:#0f766e;color:#fff;'
+                   + 'border-radius:6px;font-size:11px;font-weight:700;text-decoration:none">'
+                   + '\u2b07 Download the wear &amp; tear workings (CSV / Excel)</a>';
+            })()
+          + _annexTW
           + '</div>';
   }
 
