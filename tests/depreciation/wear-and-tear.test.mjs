@@ -318,7 +318,15 @@ const panel = await page.evaluate(() => {
   const empty = renderTWPanel({ id: 'nobody', caseNum: 'N', twItems: [] });
   return { html, empty, hasTable: /<table/.test(html) };
 });
-check('the panel renders an items table', panel.hasTable && /Current value/.test(panel.html), 'no table');
+check('the panel renders an items table', panel.hasTable && /Payable \(€\)/.test(panel.html), 'no table');
+// Both amounts, every time: the full price before any deduction and the euro
+// amount taken off, so neither has to be worked out by hand.
+check('the panel shows the full price, the amount deducted and the payable figure',
+  /Full price \(€\)/.test(panel.html) && /Less W&amp;T \(€\)/.test(panel.html) && /Payable \(€\)/.test(panel.html),
+  'a column is missing from the panel');
+check('the panel totals read full price, less wear & tear, payable',
+  /Total full price, before wear/.test(panel.html) && /Less wear &amp; tear/.test(panel.html) &&
+  /Payable after wear &amp; tear/.test(panel.html), 'totals not in that order');
 check('the panel warns when the rate card has a rate that falls with age',
   /Check the rate card/.test(panel.html), 'missing warning');
 check('the panel prompts an import when a case has no items yet',
@@ -337,6 +345,52 @@ check('an age of exactly 0 months shows in the box, not blank',
   /value="0"/.test(zero.html), (zero.html.match(/type="number"[^>]*value="[^"]*"/g) || []).join(' | '));
 check('an age of 0 months resolves to the 0% band, at full value',
   zero.resolved === true && zero.rate === 0 && zero.value === 120, JSON.stringify(zero));
+
+// ── 11b. Both amounts on every item, in every output ───────────
+const both = await page.evaluate(() => {
+  const caseId = 'tw-both';
+  CASES = [{ id: caseId, caseNum: 'MAP-1805', patient: 'Both Patient', dol: '2026-06-15', twItems: [
+    { name: 'Laptop', cost: 1000, ageMonths: 30, category: 'Electronic Equipment', purchaseDate: '2023-12-15' },
+    { name: 'Mystery', cost: 300, ageMonths: 7, category: '' },
+  ] }];
+  const r = twCalculate(getC(caseId).twItems);
+  return { rows: r.rows, totals: { init: r.totalInitial, ded: r.deduction, after: r.totalAfter },
+           prompt: buildTWBlock(caseId), annex: buildTWAnnexHTML(caseId), sheet: buildTWRows(caseId) };
+});
+check('each item carries the euro amount deducted as well as its full price',
+  both.rows[0].cost === 1000 && both.rows[0].deducted === 300 && both.rows[0].currentValue === 700,
+  JSON.stringify({ cost: both.rows[0].cost, deducted: both.rows[0].deducted, payable: both.rows[0].currentValue }));
+check('full price minus the amount deducted equals the payable figure',
+  Math.abs(both.rows[0].cost - both.rows[0].deducted - both.rows[0].currentValue) < 1e-9, 'the three do not reconcile');
+check('an unassessed item has no deducted amount rather than a zero',
+  both.rows[1].deducted === null, String(both.rows[1].deducted));
+check('the evaluation is given all three amounts for each item',
+  /FULL PRICE: EUR 1000\.00/.test(both.prompt) && /LESS WEAR & TEAR: EUR 300\.00/.test(both.prompt) &&
+  /PAYABLE: EUR 700\.00/.test(both.prompt), 'prompt is missing one of the three');
+check('the evaluation totals name the full price, the deduction and the payable figure',
+  /Total FULL PRICE of the listed items: EUR 1300\.00/.test(both.prompt) &&
+  /WEAR & TEAR DEDUCTION: EUR 300\.00/.test(both.prompt) &&
+  /PAYABLE AFTER WEAR & TEAR: EUR 700\.00/.test(both.prompt), 'prompt totals incomplete');
+check('Annex B shows all three amounts per item',
+  /Full price \(€\)/.test(both.annex) && /Less W&amp;T \(€\)/.test(both.annex) &&
+  /Payable \(€\)/.test(both.annex) && /\u2212300\.00/.test(both.annex),
+  'annex is missing one of the three');
+
+// The spreadsheet columns, and the totals landing under the right ones.
+const head = both.sheet[0];
+const iFull = head.indexOf('Full price EUR'), iDed = head.indexOf('Wear & tear deducted EUR'), iPay = head.indexOf('Payable after W&T EUR');
+check('the spreadsheet has a column for each of the three amounts',
+  iFull > -1 && iDed > -1 && iPay > -1, head.join(' | '));
+const laptopRow = both.sheet.find(r => r[3] === 'Laptop');
+check('an item row carries all three amounts',
+  laptopRow && laptopRow[iFull] === '1000.00' && laptopRow[iDed] === '300.00' && laptopRow[iPay] === '700.00',
+  JSON.stringify(laptopRow));
+const tFull = both.sheet.find(r => /Total full price/.test(r[3]));
+const tDed  = both.sheet.find(r => /Wear & tear deducted \(not/.test(r[3]));
+const tPay  = both.sheet.find(r => /Payable after wear/.test(r[3]));
+check('each total sits under its own column, not a neighbouring one',
+  tFull && tFull[iFull] === '1300.00' && tDed && tDed[iDed] === '300.00' && tPay && tPay[iPay] === '700.00',
+  JSON.stringify({ full: tFull && tFull[iFull], ded: tDed && tDed[iDed], pay: tPay && tPay[iPay] }));
 
 // ── 12. The two annexes stay separate in the saved report ───────
 // Annex B is computed from the rate card, not read off a document, so it must
