@@ -1964,6 +1964,8 @@ For travel insurance claims, additionally assess:
 
 7. TERRORISM / POLITICAL RISK: Passive victims covered under modern policies. Active participation excluded. Check FCO/government travel warnings — travel to areas with active warnings may void coverage.
 
+8. BAGGAGE AND PERSONAL EFFECTS — WEAR AND TEAR: Most policies indemnify lost, stolen or damaged belongings at their value AT THE DATE OF LOSS, not at what they cost new, so each item is written down for age. Where a WEAR & TEAR / DEPRECIATION block appears in the case data, it has already been computed from HWA's rate card: use its per-item percentages and depreciated values exactly as given and do not recalculate them. Settle at the depreciated value unless the policy is expressly new-for-old or waives wear and tear, in which case say so and settle at cost. Never apply a percentage to an item the block marks as not assessable — put it in PENDING INFORMATION instead. The wear and tear deduction is separate from, and applied before, the policy deductible/excess and any co-payment.
+
 ═══════════════════════════════════════════════
 SECTION VI — MANDATORY 13-SECTION OUTPUT
 ═══════════════════════════════════════════════
@@ -2054,12 +2056,22 @@ MANDATORY FINANCIAL CALCULATION:
 │ GROSS AMOUNT CLAIMED:        EUR [amount]   │
 │ LESS: Non-covered items:     EUR [amount]   │
 │ LESS: Excessive charges:     EUR [amount]   │
+│ LESS: Wear & tear:           EUR [amount]   │
 │ LESS: Annual deductible:     EUR [amount]   │
 │ SUBTOTAL:                    EUR [amount]   │
 │ LESS: Co-payment ([%]%):     EUR [amount]   │
 │ NET ELIGIBLE AMOUNT:         EUR [amount]   │
 │ POTENTIAL SAVINGS:           EUR [amount]   │
 └─────────────────────────────────────────────┘
+
+9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
+Include this section whenever a WEAR & TEAR / DEPRECIATION block appears in the case data; otherwise write "Not applicable - no personal-effects items listed" and move on.
+- Reproduce the per-item table exactly as computed: item, purchase date, age in months, category, age band, wear and tear percentage, purchase cost, depreciated value. Do not recompute a band or a percentage.
+- State the total initial cost, the value after wear and tear, and the wear and tear deduction. Call it the wear and tear deduction, never "deductible", so it is not confused with the policy excess.
+- Name the basis you are settling on: indemnity (depreciated) or new-for-old. Quote the policy wording that decides it. If the wording is not in the documents, settle on the depreciated figures and list the wording as PENDING INFORMATION.
+- List every item the block marks as not assessable, say what is missing (a category, a purchase date, or an age), and put it in PENDING INFORMATION. Do not value it at zero and do not value it at full cost.
+- Where an item's category is marked as suggested rather than confirmed, say so and state that the percentage depends on that category being right.
+- If the block reports a rate card anomaly for a category in use, state it plainly in this section.
 
 10. MEDICATION COVERAGE
 - Each medication: acute or chronic maintenance? COVERED / EXCLUDED / PARTIAL. Flag experimental, off-label, OTC.
@@ -3014,7 +3026,7 @@ async function runEval(caseId) {
     +((liveVals.policyStart||c.policyStart)&&(liveVals.policyEnd||c.policyEnd)?'POLICY PERIOD: '+(liveVals.policyStart||c.policyStart)+' to '+(liveVals.policyEnd||c.policyEnd)+' (manually entered)'+nl:'')
     +(liveVals.deductible||c.deductible?'DEDUCTIBLE: EUR '+(liveVals.deductible||c.deductible)+nl:'')
     +(liveVals.copayment||c.copayment?'CO-PAYMENT: '+(liveVals.copayment||c.copayment)+'%'+nl:'')
-    +(liveVals.diagnosis||c.diagnosis?'PRIMARY DIAGNOSIS: '+(liveVals.diagnosis||c.diagnosis)+nl:'')+'AMOUNT CLAIMED: '+(typeof buildAmountString==='function'?buildAmountString(c):(claimed&&c.currency&&c.currency!=='EUR'?c.currency+' '+claimed+' (≈ EUR '+toEUR(parseFloat(claimed||0),c.currency).toFixed(2)+')':('EUR '+(claimed||'Not provided'))))+nl+(_filesForCaseId===caseId&&FILES.length?'NOTE: Medical documents are attached to this message. If those documents show amounts in a currency different from what is stated above (e.g. invoices in THB, USD, etc.), use the currency and amounts as shown in the actual documents — the field value may reflect a manual entry error.\n':'')+nl+'DESCRIPTION:'+nl+desc+nl+nl+(function(){var inv=buildInvoiceBreakdown(caseId);return inv?inv+nl:'';})()+(function(){var dib=(typeof buildDocIntegrityBlock==='function')?buildDocIntegrityBlock(caseId):'';return dib?dib+nl:'';})()+'ICD CODES: '+(c.icdCodes&&c.icdCodes.length?c.icdCodes.join(', '):'not specified')+nl+'PA NUMBER: '+(liveVals.paNumber||c.paNumber||'none')+' STATUS: '+(liveVals.paStatus||c.paStatus||'not set')+nl+'PA PROCEDURE: '+(c.paProcedure||'not specified')+nl+'PA TREATING DOCTOR: '+(c.paTreatingDoctor||'not specified')+nl+'PA HOSPITAL: '+(c.paHospital||'not specified')+nl+'PA EST. COST: EUR '+(c.paEstCost||'not stated')+nl+(c.preexisting_conditions||c.preexistingConditions?'PRE-EXISTING (from documents): '+(c.preexisting_conditions||c.preexistingConditions||'')+nl:'')+(c.preexistingConditions?'PRE-EXISTING CONDITIONS: '+c.preexistingConditions+nl:'')+(parseFloat(c.reserve||0)>0?'CASE RESERVE: EUR '+c.reserve+nl:'')+nl+(function(){ var lang=localStorage.getItem('mp_eval_lang')||'auto'; if(lang==='el') return 'INSTRUCTION: Write the ENTIRE evaluation in GREEK (Ελληνικά).\n'; if(lang==='en') return 'INSTRUCTION: Write the ENTIRE evaluation in ENGLISH.\n'; return 'INSTRUCTION: Write in ENGLISH by default. Only write in Greek if the policy wording above is in Greek.\n'; })()+'EVALUATION INSTRUCTIONS:\n'
+    +(liveVals.diagnosis||c.diagnosis?'PRIMARY DIAGNOSIS: '+(liveVals.diagnosis||c.diagnosis)+nl:'')+'AMOUNT CLAIMED: '+(typeof buildAmountString==='function'?buildAmountString(c):(claimed&&c.currency&&c.currency!=='EUR'?c.currency+' '+claimed+' (≈ EUR '+toEUR(parseFloat(claimed||0),c.currency).toFixed(2)+')':('EUR '+(claimed||'Not provided'))))+nl+(_filesForCaseId===caseId&&FILES.length?'NOTE: Medical documents are attached to this message. If those documents show amounts in a currency different from what is stated above (e.g. invoices in THB, USD, etc.), use the currency and amounts as shown in the actual documents — the field value may reflect a manual entry error.\n':'')+nl+'DESCRIPTION:'+nl+desc+nl+nl+(function(){var inv=buildInvoiceBreakdown(caseId);return inv?inv+nl:'';})()+(function(){var dib=(typeof buildDocIntegrityBlock==='function')?buildDocIntegrityBlock(caseId):'';return dib?dib+nl:'';})()+(function(){var tw=(typeof buildTWBlock==='function')?buildTWBlock(caseId):'';return tw?tw+nl:'';})()+'ICD CODES: '+(c.icdCodes&&c.icdCodes.length?c.icdCodes.join(', '):'not specified')+nl+'PA NUMBER: '+(liveVals.paNumber||c.paNumber||'none')+' STATUS: '+(liveVals.paStatus||c.paStatus||'not set')+nl+'PA PROCEDURE: '+(c.paProcedure||'not specified')+nl+'PA TREATING DOCTOR: '+(c.paTreatingDoctor||'not specified')+nl+'PA HOSPITAL: '+(c.paHospital||'not specified')+nl+'PA EST. COST: EUR '+(c.paEstCost||'not stated')+nl+(c.preexisting_conditions||c.preexistingConditions?'PRE-EXISTING (from documents): '+(c.preexisting_conditions||c.preexistingConditions||'')+nl:'')+(c.preexistingConditions?'PRE-EXISTING CONDITIONS: '+c.preexistingConditions+nl:'')+(parseFloat(c.reserve||0)>0?'CASE RESERVE: EUR '+c.reserve+nl:'')+nl+(function(){ var lang=localStorage.getItem('mp_eval_lang')||'auto'; if(lang==='el') return 'INSTRUCTION: Write the ENTIRE evaluation in GREEK (Ελληνικά).\n'; if(lang==='en') return 'INSTRUCTION: Write the ENTIRE evaluation in ENGLISH.\n'; return 'INSTRUCTION: Write in ENGLISH by default. Only write in Greek if the policy wording above is in Greek.\n'; })()+'EVALUATION INSTRUCTIONS:\n'
     +'You are evaluating case '+( c.caseNum||'-')+' for patient '+(patient||'unknown')+'.\n'
     +'Provide a DEFINITIVE and FINAL evaluation. This evaluation cannot be changed later.\n'
     +'Base your decision ONLY on the facts provided above and the policy wording.\n'
@@ -5391,7 +5403,12 @@ function buildInvoiceCSV(caseId) {
 function buildInvoiceAnnexHTML(caseId) {
   var invs = [];
   try { invs = getInvoices(caseId) || []; } catch(e) { invs = []; }
-  if(!invs.length) return '';
+  // A case can have wear & tear items with no extracted receipts, so the
+  // annex is still produced when only Annex B has anything to show.
+  var _twAnnex = '';
+  try { if(typeof buildTWAnnexHTML === 'function') _twAnnex = buildTWAnnexHTML(caseId) || ''; }
+  catch(e) { console.warn('[T&W] annex failed, invoice annex kept:', e.message); }
+  if(!invs.length) return _twAnnex;
 
   var invGrandEUR = 0;      // sum of all invoice totals in EUR
   var invHasData  = false;  // true if at least one invoice has a readable total
@@ -5514,7 +5531,7 @@ function buildInvoiceAnnexHTML(caseId) {
       }
       invTableHtml += '</div>'; // end section wrapper
 
-  return invTableHtml;
+  return invTableHtml + _twAnnex;
 }
 
 function exportEvalPDF(caseId) {
@@ -6277,6 +6294,15 @@ function renderCD(c) {
   html += '</select></div>';
   html += '</div>';
   html += '<div class="fg" style="margin-top:10px"><label>Finance Notes</label><textarea id="f_fn" rows="2" placeholder="Reserve, payment notes...">'+esc(c.finNotes||'')+'</textarea></div>';
+  html += '</div>';
+
+  // ── WEAR & TEAR (DEPRECIATION) ───────────────────────────
+  html += '<div class="card" style="padding:0;overflow:hidden">';
+  html += '<div style="padding:10px 16px;background:linear-gradient(135deg,#0f766e,#115e59);display:flex;align-items:center;justify-content:space-between">';
+  html += '<div style="font-family:Syne,sans-serif;font-size:12px;font-weight:700;color:#fff">\u2696 Wear &amp; Tear / Depreciation</div>';
+  html += '<div style="font-size:11px;color:rgba(255,255,255,.7)">Baggage &amp; personal effects</div>';
+  html += '</div>';
+  html += '<div style="padding:14px 16px"><div id="tw_panel">Loading...</div></div>';
   html += '</div>';
 
   // ── IPMI STANDARDS PANELS ────────────────────────────────
@@ -12753,6 +12779,692 @@ function refreshDocFraud(id) {
 // These panels are injected into the existing renderCD card structure
 // via a post-render hook called from wiring section
 
+// ════════════════════════════════════════════════════════════════
+// WEAR & TEAR (DEPRECIATION) CALCULATOR
+// ════════════════════════════════════════════════════════════════
+//
+// Ported from HWA_TW_CALCULATOR.xlsx. On a baggage or personal-effects claim
+// the insurer pays each item's depreciated value, not what it cost new, so
+// every item needs its age, its category and the rate card below.
+//
+// The workbook's band lookup is an IF-chain:
+//   IF(age<=1,1, IF(age<=6,2, IF(age<=12,3, IF(age<=24,4,
+//   IF(age<=36,5, IF(age<=48,6, IF(age<=60,7, 8)))))))
+// Each band therefore INCLUDES its upper limit: 6.0 months is "over 1-6",
+// 6.01 is "over 6-12". Reproduced exactly — a band boundary off by one month
+// changes what HWA pays on every item that sits near it.
+
+var TW_CATEGORIES = [
+  'Clothing and Personal Effects',
+  'Jewellery',
+  'Electronic Equipment',
+  'Cosmetics, Toiletries & Perfumes',
+  'Winter Sports'
+];
+
+var TW_BANDS = [
+  { label: '0–1 month',         max: 1 },
+  { label: 'Over 1–6 months',   max: 6 },
+  { label: 'Over 6–12 months',  max: 12 },
+  { label: 'Over 12–24 months', max: 24 },
+  { label: 'Over 24–36 months', max: 36 },
+  { label: 'Over 36–48 months', max: 48 },
+  { label: 'Over 48–60 months', max: 60 },
+  { label: 'Over 60 months',    max: Infinity }
+];
+
+// Rates exactly as supplied in HWA_TW_CALCULATOR.xlsx, as fractions.
+// Rows follow TW_BANDS order.
+var TW_DEFAULT_RATES = {
+  'Clothing and Personal Effects':    [0,    0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.40],
+  'Jewellery':                        [0,    0,    0,    0.05, 0.10, 0.15, 0.20, 0.25],
+  'Electronic Equipment':             [0,    0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60],
+  'Cosmetics, Toiletries & Perfumes': [0.50, 0.50, 0.50, 0.60, 0.70, 0.80, 0.90, 0.65],
+  'Winter Sports':                    [0.05, 0.10, 0.15, 0.35, 0.55, 0.70, 0.80, 1.00]
+};
+
+// Any category whose rate FALLS as an item gets older values an older item
+// above a newer one, which an insurer checking the arithmetic will query. The
+// supplied card does this once (Cosmetics: 90% at 48–60 months, then 65% over
+// 60), so the panel shows a warning rather than quietly applying it.
+function twNonMonotonic(rates) {
+  var out = [];
+  TW_CATEGORIES.forEach(function(cat) {
+    var row = (rates || getTWRates())[cat];
+    if(!row) return;
+    for(var i = 1; i < row.length; i++) {
+      if(parseFloat(row[i]) < parseFloat(row[i-1])) {
+        out.push({ category: cat, band: TW_BANDS[i].label, prevBand: TW_BANDS[i-1].label,
+                   rate: row[i], prevRate: row[i-1] });
+      }
+    }
+  });
+  return out;
+}
+
+function getTWRates() {
+  try {
+    var raw = localStorage.getItem('hw_tw_rates');
+    if(raw) {
+      var r = JSON.parse(raw);
+      // Only accept a stored card that still covers every category and band —
+      // a partial one would silently zero somebody's deduction.
+      var ok = TW_CATEGORIES.every(function(c){ return Array.isArray(r[c]) && r[c].length === TW_BANDS.length; });
+      if(ok) return r;
+      console.warn('[T&W] Stored rate card is incomplete — using the supplied defaults');
+    }
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(TW_DEFAULT_RATES));
+}
+function saveTWRates(rates) {
+  try { localStorage.setItem('hw_tw_rates', JSON.stringify(rates)); return true; }
+  catch(e) { console.warn('[T&W] Could not save rates:', e.message); return false; }
+}
+function twRatesAreDefault() {
+  try { return JSON.stringify(getTWRates()) === JSON.stringify(TW_DEFAULT_RATES); } catch(e) { return true; }
+}
+
+// Which band an age in months falls into. -1 for an unusable age.
+function twBandIndex(ageMonths) {
+  var a = parseFloat(ageMonths);
+  if(!isFinite(a) || a < 0) return -1;
+  for(var i = 0; i < TW_BANDS.length; i++) if(a <= TW_BANDS[i].max) return i;
+  return TW_BANDS.length - 1;
+}
+
+// The wear-and-tear rate for one item, as a fraction. null when the age or the
+// category cannot be resolved — the caller must then treat the item as needing
+// a handler decision rather than assume no depreciation.
+function twRateFor(category, ageMonths, rates) {
+  var row = (rates || getTWRates())[category];
+  if(!row) return null;
+  var b = twBandIndex(ageMonths);
+  if(b < 0) return null;
+  var v = parseFloat(row[b]);
+  return isFinite(v) ? v : null;
+}
+
+// Add n calendar months to a UTC y/m/d, clamping the day to the target month's
+// length so 31 Jan + 1 month is 28/29 Feb, not 2/3 March.
+function _twAddMonthsUTC(y, m, d, n) {
+  var tm = m + n;
+  var ty = y + Math.floor(tm / 12);
+  tm = ((tm % 12) + 12) % 12;
+  var daysInMonth = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+  return Date.UTC(ty, tm, Math.min(d, daysInMonth));
+}
+
+// Age in CALENDAR months between a purchase date and the date of loss.
+//
+// Calendar months, not days/30.44: the first band is "0-1 month INCLUDING
+// exactly 1 month", so 15 Jan -> 15 Feb must come out as exactly 1.0 and
+// attract 0%. Dividing days by an average month length gives 1.018 and pushes
+// that item into the 5% band — a wrong deduction on every item bought a round
+// number of months before the loss. Two decimals, so a day either side of a
+// band boundary lands on the correct side.
+function twAgeMonths(purchaseDate, lossDate) {
+  if(!purchaseDate || !lossDate) return null;
+  var p = new Date(purchaseDate), l = new Date(lossDate);
+  if(isNaN(p.getTime()) || isNaN(l.getTime())) return null;
+  var py = p.getUTCFullYear(), pm = p.getUTCMonth(), pd = p.getUTCDate();
+  var pt = Date.UTC(py, pm, pd);
+  var lt = Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate());
+  if(lt < pt) return null;                                  // bought after the loss
+  var months = (l.getUTCFullYear() - py) * 12 + (l.getUTCMonth() - pm);
+  if(_twAddMonthsUTC(py, pm, pd, months) > lt) months--;     // not yet at the anniversary
+  var a  = _twAddMonthsUTC(py, pm, pd, months);
+  var nx = _twAddMonthsUTC(py, pm, pd, months + 1);
+  var frac = nx > a ? (lt - a) / (nx - a) : 0;
+  return Math.round((months + frac) * 100) / 100;
+}
+
+// items: [{name, cost, ageMonths, category}]
+function twCalculate(items) {
+  var rates = getTWRates();          // read once, not per item
+  var rows = [], totalInitial = 0, totalAfter = 0, unresolved = 0, unresolvedCost = 0;
+  (items || []).forEach(function(it) {
+    var cost = parseFloat(it && it.cost);
+    if(!isFinite(cost) || cost < 0) cost = 0;
+    var rate = twRateFor(it && it.category, it && it.ageMonths, rates);
+    var band = twBandIndex(it && it.ageMonths);
+    var resolved = rate !== null;
+    var current = resolved ? cost * (1 - rate) : null;
+    totalInitial += cost;
+    if(resolved) { totalAfter += current; } else { unresolved++; unresolvedCost += cost; }
+    rows.push({
+      name: (it && it.name) || '',
+      category: (it && it.category) || '',
+      ageMonths: (it && it.ageMonths !== '' && it.ageMonths != null) ? parseFloat(it.ageMonths) : null,
+      purchaseDate: (it && it.purchaseDate) || '',
+      band: band >= 0 ? TW_BANDS[band].label : '',
+      cost: cost, rate: rate, currentValue: current, resolved: resolved,
+      source: (it && it.source) || '', guessed: !!(it && it.guessed)
+    });
+  });
+  return {
+    rows: rows,
+    totalInitial: totalInitial,
+    // Only resolved items contribute. An unresolved item is never silently
+    // treated as worth nothing, nor as worth its full price.
+    totalAfter: totalAfter,
+    resolvedInitial: totalInitial - unresolvedCost,
+    // The deduction is the sum of cost x rate over RESOLVED items only. The
+    // workbook's M5-M6 instead counts an uncategorised item's whole cost as
+    // depreciation, because its Current Value cell is blank; that would show a
+    // 100% write-down on an item nobody has actually assessed.
+    deduction: totalInitial - totalAfter - unresolvedCost,
+    unresolved: unresolved,
+    unresolvedCost: unresolvedCost
+  };
+}
+
+// ── Category guessing from a receipt line ───────────────────────
+// Only ever a suggestion: a guessed category is flagged in the panel and in
+// the evaluation until a handler confirms it, because the category chosen can
+// swing an item's deduction from 0% to 100%.
+var TW_KEYWORDS = [
+  // Winter sports first: a "ski jacket" is winter kit, not clothing.
+  ['Winter Sports', ['ski','snowboard','snow board','salopette','goggle','piste','apres-ski','après-ski','thermal','snowsuit','snow suit','ski pass','crampon','toboggan','sledge','sled']],
+  ['Jewellery', ['jewel','ring','necklace','bracelet','earring','pendant','brooch','cufflink','watch','rolex','gold','silver','platinum','diamond','κοσμ','ρολ']],
+  ['Electronic Equipment', ['laptop','notebook pc','macbook','computer','phone','iphone','smartphone','samsung','tablet','ipad','camera','lens','gopro','drone','headphone','earphone','earbud','airpod','speaker','console','playstation','xbox','nintendo','charger','power bank','powerbank','adapter','cable','usb','hard drive','ssd','kindle','e-reader','smartwatch','fitbit','monitor','router','television','electronic','hairdryer','hair dryer','straightener','shaver','epilator']],
+  ['Cosmetics, Toiletries & Perfumes', ['perfume','parfum','cologne','eau de','fragrance','aftershave','cosmetic','make-up','makeup','lipstick','mascara','foundation','concealer','eyeliner','blush','cream','lotion','moisturis','moisturiz','serum','shampoo','conditioner','soap','shower gel','body wash','toothpaste','toothbrush','deodorant','antiperspirant','razor','shaving','sunscreen','sun cream','suncream','spf','toiletr','nail polish','cotton pad','wipes','tampon','sanitary','comb','hairbrush']],
+  ['Clothing and Personal Effects', ['shirt','t-shirt','tshirt','blouse','trouser','pant','jean','short','dress','skirt','jacket','coat','blazer','sweater','jumper','hoodie','cardigan','pyjama','pajama','underwear','brief','boxer','bra','sock','tight','stocking','shoe','boot','sandal','trainer','sneaker','slipper','belt','tie','hat','cap','scarf','glove','swimsuit','swim short','bikini','towel','suitcase','luggage','backpack','rucksack','handbag','bag','wallet','purse','umbrella','sunglass','clothing','apparel','garment','uniform']]
+];
+function twGuessCategory(desc) {
+  var s = String(desc || '').toLowerCase();
+  if(!s.trim()) return null;
+  for(var i = 0; i < TW_KEYWORDS.length; i++) {
+    var cat = TW_KEYWORDS[i][0], words = TW_KEYWORDS[i][1];
+    for(var j = 0; j < words.length; j++) if(s.indexOf(words[j]) !== -1) return cat;
+  }
+  return null;   // no guess: the handler picks, rather than a rate being assumed
+}
+
+// ── Case data ───────────────────────────────────────────────────
+function twItemsFor(c) { return (c && Array.isArray(c.twItems)) ? c.twItems : []; }
+function twSaveItems(caseId, items) {
+  if(typeof updC === 'function') updC(caseId, { twItems: items });
+  else { var c = getC(caseId); if(c) c.twItems = items; }
+}
+function _twMoney(n) {
+  if(n == null || !isFinite(n)) return '—';
+  return '€' + Number(n).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function _twPct(r) { return r == null ? '—' : (Math.round(r * 1000) / 10) + '%'; }
+// esc() collapses 0 to '' (it does String(s||'')), which would blank an input
+// holding a genuine zero — an age of 0 months, for an item bought on the day
+// of the loss, is a real value and attracts the 0% band.
+function _twAttr(v) { return esc(v == null ? '' : String(v)); }
+function _twAgeText(a) {
+  if(a == null || !isFinite(a)) return '—';
+  return (Math.round(a * 100) / 100) + ' mo';
+}
+
+// Pull every extracted receipt line into the calculator: the item's own date
+// where the receipt gave one, otherwise the receipt's purchase date, aged
+// against this case's date of loss. Costs are converted to EUR so the totals
+// mean something across a multi-currency claim.
+function twImportFromReceipts(caseId) {
+  var c = getC(caseId); if(!c) { toast('Open a case first'); return; }
+  var invs = [];
+  try { invs = (typeof getInvoices === 'function' ? getInvoices(caseId) : []) || []; } catch(e) { invs = []; }
+  if(!invs.length) { toast('No extracted receipts on this case — run "Extract ALL Amounts" first'); return; }
+  if(!c.dol) toast('No date of loss on this case — ages left blank for you to fill in');
+
+  var existing = twItemsFor(c).slice();
+  var seen = {};
+  existing.forEach(function(it){ if(it.source) seen[it.source] = true; });
+
+  var added = 0, noDate = 0, noCat = 0;
+  invs.forEach(function(inv, ii) {
+    var v = (typeof _invView === 'function') ? _invView(inv) : null;
+    if(!v) return;
+    var d = inv.data || inv;
+    var cur = String(d.currency || inv.cur || '').toUpperCase();
+    var curOk = !!cur && cur !== '?' && cur !== 'NULL';
+    v.items.forEach(function(it, jj) {
+      var key = 'inv' + ii + ':' + jj;                 // one row per receipt line
+      if(seen[key]) return;                            // already imported
+      var gross = parseFloat(it.total);
+      if(!isFinite(gross) || gross <= 0) return;       // nothing to depreciate
+      var costEUR = (curOk && typeof toEUR === 'function') ? toEUR(gross, cur) : gross;
+      var pDate = it.date || v.date || '';
+      var age = c.dol ? twAgeMonths(pDate, c.dol) : null;
+      if(age == null) noDate++;
+      var guess = twGuessCategory(it.desc || it.orig);
+      if(!guess) noCat++;
+      existing.push({
+        name: (it.desc || it.orig || 'Item').slice(0, 120),
+        cost: Math.round(costEUR * 100) / 100,
+        ageMonths: age == null ? '' : age,
+        purchaseDate: pDate,
+        category: guess || '',
+        guessed: !!guess,
+        source: key
+      });
+      added++;
+    });
+  });
+
+  if(!added) { toast('Nothing new to import — every receipt line is already listed'); return; }
+  twSaveItems(caseId, existing);
+  twRefresh(caseId);
+  var msg = 'Imported ' + added + ' item' + (added === 1 ? '' : 's');
+  if(noCat)  msg += ' · ' + noCat + ' need a category';
+  if(noDate) msg += ' · ' + noDate + ' need an age';
+  toast(msg);
+  if(typeof addTL === 'function') addTL(caseId, 'Imported ' + added + ' item(s) into the wear & tear calculator');
+}
+
+function twAddItem(caseId) {
+  var c = getC(caseId); if(!c) return;
+  var items = twItemsFor(c).slice();
+  items.push({ name:'', cost:'', ageMonths:'', purchaseDate:'', category:'', guessed:false, source:'' });
+  twSaveItems(caseId, items);
+  twRefresh(caseId);
+}
+function twRemoveItem(caseId, idx) {
+  var c = getC(caseId); if(!c) return;
+  var items = twItemsFor(c).slice();
+  if(idx < 0 || idx >= items.length) return;
+  items.splice(idx, 1);
+  twSaveItems(caseId, items);
+  twRefresh(caseId);
+}
+function twClearItems(caseId) {
+  var c = getC(caseId); if(!c) return;
+  if(!twItemsFor(c).length) return;
+  if(!confirm('Remove all items from the wear & tear calculator for this case?')) return;
+  twSaveItems(caseId, []);
+  twRefresh(caseId);
+}
+function twUpdateItem(caseId, idx, field, value) {
+  var c = getC(caseId); if(!c) return;
+  var items = twItemsFor(c).slice();
+  if(!items[idx]) return;
+  items[idx] = Object.assign({}, items[idx]);
+  items[idx][field] = value;
+  // A category the handler sets is a decision, not a guess any more.
+  if(field === 'category') items[idx].guessed = false;
+  // An age typed by hand overrides whatever the purchase date implied.
+  if(field === 'ageMonths') items[idx].purchaseDate = items[idx].purchaseDate || '';
+  twSaveItems(caseId, items);
+  twRecalc(caseId);
+}
+// Recompute every age from its purchase date against the case's date of loss.
+function twRecomputeAges(caseId) {
+  var c = getC(caseId); if(!c) return;
+  if(!c.dol) { toast('Set the Date of Loss on this case first'); return; }
+  var items = twItemsFor(c).slice(), changed = 0, missing = 0;
+  items = items.map(function(it) {
+    if(!it.purchaseDate) { missing++; return it; }
+    var a = twAgeMonths(it.purchaseDate, c.dol);
+    if(a == null) { missing++; return it; }
+    if(String(it.ageMonths) !== String(a)) changed++;
+    return Object.assign({}, it, { ageMonths: a });
+  });
+  twSaveItems(caseId, items);
+  twRefresh(caseId);
+  toast('Ages recomputed against ' + c.dol + (changed ? ' — ' + changed + ' changed' : ' — none changed')
+        + (missing ? ' · ' + missing + ' have no purchase date' : ''));
+}
+
+// ── Panel ───────────────────────────────────────────────────────
+function twRefresh(caseId) {
+  var el = document.getElementById('tw_panel');
+  var c = getC(caseId);
+  if(el && c) el.innerHTML = renderTWPanel(c);
+}
+// Update only the derived cells and the totals, so typing in an input does not
+// rebuild the row under the cursor and lose focus mid-number.
+function twRecalc(caseId) {
+  var c = getC(caseId); if(!c) return;
+  var r = twCalculate(twItemsFor(c));
+  r.rows.forEach(function(row, i) {
+    var b = document.getElementById('tw_band_' + i);
+    var p = document.getElementById('tw_rate_' + i);
+    var v = document.getElementById('tw_val_' + i);
+    if(b) b.textContent = row.band || '—';
+    if(p) { p.textContent = _twPct(row.rate); p.style.color = row.resolved ? 'var(--tx2)' : '#dc2626'; }
+    if(v) { v.textContent = row.resolved ? _twMoney(row.currentValue) : 'needs a category'; v.style.color = row.resolved ? 'var(--navy)' : '#dc2626'; }
+  });
+  var t = document.getElementById('tw_totals');
+  if(t) t.innerHTML = _twTotalsHTML(r);
+}
+
+function _twTotalsHTML(r) {
+  var h = '';
+  h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px"><span style="color:var(--tx2)">Total initial cost</span><b style="font-family:monospace">' + _twMoney(r.totalInitial) + '</b></div>';
+  if(r.unresolved) {
+    h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px;color:#dc2626"><span>' + r.unresolved + ' item' + (r.unresolved===1?'':'s') + ' not yet assessed</span><b style="font-family:monospace">' + _twMoney(r.unresolvedCost) + '</b></div>';
+    h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px"><span style="color:var(--tx2)">Assessed items, at cost</span><b style="font-family:monospace">' + _twMoney(r.resolvedInitial) + '</b></div>';
+  }
+  h += '<div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--bor2)"><span style="color:var(--tx2)">Value after wear &amp; tear</span><b style="font-family:monospace">' + _twMoney(r.totalAfter) + '</b></div>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;margin-top:6px;background:#1a2a72;border-radius:6px;color:#fff">';
+  h += '<span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Wear &amp; tear deduction</span>';
+  h += '<b style="font-family:monospace;font-size:15px">' + _twMoney(r.deduction) + '</b></div>';
+  h += '<div style="font-size:10px;color:var(--tx3);margin-top:5px">The workbook calls this line “Deductible”. Renamed here so it is not read as the policy excess — this is the wear &amp; tear write-down only.</div>';
+  return h;
+}
+
+function renderTWPanel(c) {
+  var cid = c.id;
+  var items = twItemsFor(c);
+  var r = twCalculate(items);
+  var q = function(s){ return String(s).replace(/'/g, "\\'"); };
+
+  var h = '';
+
+  // Toolbar
+  h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">';
+  h += '<button class="btn bs" onclick="twImportFromReceipts(\'' + q(cid) + '\')">Import items from receipts</button>';
+  h += '<button class="btn bs" onclick="twAddItem(\'' + q(cid) + '\')">+ Add item</button>';
+  h += '<button class="btn bs" onclick="twRecomputeAges(\'' + q(cid) + '\')">Recompute ages</button>';
+  h += '<button class="btn bs" onclick="twToggleRates()">Rate card</button>';
+  if(items.length) h += '<button class="btn bs" onclick="twExportCSV(\'' + q(cid) + '\')">Download CSV</button>';
+  if(items.length) h += '<button class="btn bs" onclick="twClearItems(\'' + q(cid) + '\')" style="color:#dc2626">Clear</button>';
+  h += '</div>';
+
+  // Date of loss — every age is measured against it.
+  h += '<div style="font-size:11px;color:' + (c.dol ? 'var(--tx3)' : '#dc2626') + ';margin-bottom:10px">';
+  h += c.dol
+     ? 'Ages are measured from each purchase date to the date of loss, ' + esc(c.dol) + '.'
+     : '⚠ No date of loss on this case, so ages cannot be worked out from purchase dates. Set it in the case details, or type each age in months.';
+  h += '</div>';
+
+  // Rate-card warning: a rate that falls with age.
+  var nm = twNonMonotonic();
+  if(nm.length) {
+    h += '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:6px;padding:9px 11px;margin-bottom:10px;font-size:11px;color:#9a3412">';
+    h += '<b>⚠ Check the rate card.</b> ';
+    h += nm.map(function(n){ return esc(n.category) + ' drops from ' + _twPct(n.prevRate) + ' at “' + esc(n.prevBand) + '” to ' + _twPct(n.rate) + ' at “' + esc(n.band) + '”'; }).join('; ');
+    h += ' — an older item is written down less than a newer one, so it is valued higher. This is how the supplied workbook has it; it has not been altered.';
+    h += '</div>';
+  }
+
+  // Rate card editor (hidden until opened)
+  h += '<div id="tw_rates_box" style="display:none;margin-bottom:12px">' + _twRatesEditorHTML() + '</div>';
+
+  if(!items.length) {
+    h += '<div style="padding:14px;background:var(--bg3);border:1px dashed var(--bor2);border-radius:6px;font-size:12px;color:var(--tx2);line-height:1.6">';
+    h += 'No items yet. On a baggage or personal-effects claim, <b>Import items from receipts</b> pulls every extracted receipt line in with its purchase date and a suggested category, then this works out each item’s age, its wear &amp; tear percentage and its depreciated value.';
+    h += '</div>';
+    return h;
+  }
+
+  // Items table
+  h += '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">';
+  h += '<table style="width:100%;border-collapse:collapse;font-size:11px;min-width:720px">';
+  h += '<thead><tr style="background:var(--bg3)">'
+     + ['Item','Purchase cost (€)','Purchased','Age','Category','Band','T&amp;W','Current value',''].map(function(t,i){
+         return '<th style="text-align:' + (i===1||i===6||i===7?'right':'left') + ';padding:6px 7px;border-bottom:1px solid var(--bor2);font-weight:700;color:var(--tx2);white-space:nowrap">' + t + '</th>';
+       }).join('')
+     + '</tr></thead><tbody>';
+
+  r.rows.forEach(function(row, i) {
+    var it = items[i];
+    h += '<tr style="border-bottom:1px solid var(--bor2)">';
+    // Name
+    h += '<td style="padding:4px 6px"><input value="' + _twAttr(it.name) + '" placeholder="Item description"'
+       + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'name\',this.value)"'
+       + ' style="width:100%;min-width:140px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff"></td>';
+    // Cost
+    h += '<td style="padding:4px 6px;text-align:right"><input type="number" step="0.01" min="0" value="' + _twAttr(it.cost) + '"'
+       + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'cost\',this.value)"'
+       + ' style="width:84px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:monospace;text-align:right;color:var(--navy);background:#fff"></td>';
+    // Purchase date
+    h += '<td style="padding:4px 6px"><input type="date" value="' + _twAttr(it.purchaseDate) + '"'
+       + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'purchaseDate\',this.value)"'
+       + ' style="width:124px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff"></td>';
+    // Age
+    h += '<td style="padding:4px 6px"><input type="number" step="0.01" min="0" value="' + _twAttr(it.ageMonths) + '" placeholder="months"'
+       + ' oninput="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'ageMonths\',this.value)"'
+       + ' style="width:72px;padding:4px 6px;border:1px solid var(--bor);border-radius:4px;font-size:11px;font-family:monospace;color:var(--navy);background:#fff"></td>';
+    // Category
+    h += '<td style="padding:4px 6px"><select onchange="twUpdateItem(\'' + q(cid) + '\',' + i + ',\'category\',this.value)"'
+       + ' style="width:100%;min-width:150px;padding:4px 6px;border:1px solid ' + (it.category ? 'var(--bor)' : '#dc2626') + ';border-radius:4px;font-size:11px;font-family:inherit;color:var(--navy);background:#fff">';
+    h += '<option value=""' + (it.category ? '' : ' selected') + '>— choose —</option>';
+    TW_CATEGORIES.forEach(function(cat) {
+      h += '<option value="' + esc(cat) + '"' + (it.category === cat ? ' selected' : '') + '>' + esc(cat) + '</option>';
+    });
+    h += '</select>';
+    if(it.guessed && it.category) h += '<div style="font-size:9px;color:#d97706;margin-top:2px">suggested from the description — confirm it</div>';
+    h += '</td>';
+    // Derived
+    h += '<td id="tw_band_' + i + '" style="padding:4px 7px;color:var(--tx3);white-space:nowrap">' + esc(row.band || '—') + '</td>';
+    h += '<td id="tw_rate_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved ? 'var(--tx2)' : '#dc2626') + '">' + _twPct(row.rate) + '</td>';
+    h += '<td id="tw_val_' + i + '" style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved ? 'var(--navy)' : '#dc2626') + '">' + (row.resolved ? _twMoney(row.currentValue) : 'needs a category') + '</td>';
+    // Remove
+    h += '<td style="padding:4px 6px"><button onclick="twRemoveItem(\'' + q(cid) + '\',' + i + ')" title="Remove item"'
+       + ' style="border:none;background:none;color:#dc2626;cursor:pointer;font-size:14px;line-height:1;padding:2px 4px">×</button></td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+
+  h += '<div id="tw_totals" style="margin-top:10px">' + _twTotalsHTML(r) + '</div>';
+  return h;
+}
+
+// ── Rate card editor ────────────────────────────────────────────
+// The workbook's Instructions sheet says the percentages are editable and that
+// the items follow them automatically, so they are editable here too.
+function twToggleRates() {
+  var b = document.getElementById('tw_rates_box');
+  if(b) b.style.display = (b.style.display === 'none' ? 'block' : 'none');
+}
+function _twRatesEditorHTML() {
+  var rates = getTWRates();
+  var h = '<div style="border:1px solid var(--bor2);border-radius:6px;padding:11px 12px;background:var(--bg3)">';
+  h += '<div style="font-size:11px;font-weight:700;color:var(--navy);margin-bottom:3px">Wear &amp; tear rate card (%)</div>';
+  h += '<div style="font-size:10px;color:var(--tx3);margin-bottom:9px">From HWA_TW_CALCULATOR.xlsx. Editing a percentage here changes every case’s calculation, on this browser only.'
+     + (twRatesAreDefault() ? '' : ' <b style="color:#d97706">Edited — no longer the supplied card.</b>') + '</div>';
+  h += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:10px;min-width:620px">';
+  h += '<thead><tr><th style="text-align:left;padding:4px 6px;color:var(--tx2);white-space:nowrap">Age</th>';
+  TW_CATEGORIES.forEach(function(cat) {
+    h += '<th style="padding:4px 6px;color:var(--tx2);font-weight:700;max-width:96px;line-height:1.3">' + esc(cat) + '</th>';
+  });
+  h += '</tr></thead><tbody>';
+  TW_BANDS.forEach(function(band, bi) {
+    h += '<tr><td style="padding:3px 6px;color:var(--tx3);white-space:nowrap">' + esc(band.label) + '</td>';
+    TW_CATEGORIES.forEach(function(cat, ci) {
+      var v = Math.round(parseFloat(rates[cat][bi]) * 1000) / 10;
+      h += '<td style="padding:3px 4px;text-align:center"><input type="number" step="0.1" min="0" max="100" value="' + v + '"'
+         + ' id="tw_rate_in_' + ci + '_' + bi + '"'
+         + ' style="width:56px;padding:3px 4px;border:1px solid var(--bor);border-radius:4px;font-size:10px;font-family:monospace;text-align:right;color:var(--navy);background:#fff"></td>';
+    });
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<div style="display:flex;gap:6px;margin-top:9px">';
+  h += '<button class="btn bs" onclick="twSaveRatesFromUI()">Save rate card</button>';
+  h += '<button class="btn bs" onclick="twResetRates()">Reset to the supplied card</button>';
+  h += '</div></div>';
+  return h;
+}
+function twSaveRatesFromUI() {
+  var next = {}, bad = 0;
+  TW_CATEGORIES.forEach(function(cat, ci) {
+    next[cat] = TW_BANDS.map(function(_, bi) {
+      var el = document.getElementById('tw_rate_in_' + ci + '_' + bi);
+      var v = el ? parseFloat(el.value) : NaN;
+      if(!isFinite(v) || v < 0 || v > 100) { bad++; return parseFloat(getTWRates()[cat][bi]); }
+      return Math.round(v * 10) / 1000;        // percent -> fraction
+    });
+  });
+  if(bad) { toast(bad + ' percentage' + (bad===1?' was':'s were') + ' not between 0 and 100 — left unchanged'); }
+  if(!saveTWRates(next)) { toast('Could not save the rate card'); return; }
+  toast('Rate card saved' + (bad ? ' (with ' + bad + ' field' + (bad===1?'':'s') + ' left as they were)' : ''));
+  twRefresh(window._currentCaseId || (typeof CURID !== 'undefined' ? CURID : null));
+}
+function twResetRates() {
+  if(!confirm('Put every percentage back to the supplied HWA rate card?')) return;
+  try { localStorage.removeItem('hw_tw_rates'); } catch(e) {}
+  toast('Rate card reset to the supplied values');
+  twRefresh(window._currentCaseId || (typeof CURID !== 'undefined' ? CURID : null));
+}
+
+// ── Into the evaluation prompt ──────────────────────────────────
+// These figures are computed, not inferred, so the prompt presents them as
+// established and tells the model not to recompute them — a model re-deriving
+// a band or a percentage gets it wrong often enough to turn a sound deduction
+// into one that has to be withdrawn.
+function buildTWBlock(caseId) {
+  var c = getC(caseId); if(!c) return '';
+  var items = twItemsFor(c);
+  if(!items.length) return '';
+  var r = twCalculate(items);
+  var rates = getTWRates();
+
+  var out = '\n=== WEAR & TEAR / DEPRECIATION (computed before this evaluation — treat the figures as fact, do not recompute) ===\n';
+  out += 'Applied from HWA\'s wear & tear rate card' + (twRatesAreDefault() ? '' : ' (EDITED from the supplied card — say so in the evaluation)') + '.\n';
+  out += 'Each item\'s age is in calendar months from its purchase date to the date of loss (' + (c.dol || 'NOT SET on this case') + ').\n\n';
+
+  r.rows.forEach(function(row, i) {
+    out += (i+1) + '. ' + (row.name || '(unnamed item)') + '\n';
+    out += '   Purchase cost: EUR ' + row.cost.toFixed(2)
+         + ' | Purchased: ' + (row.purchaseDate || 'not established')
+         + ' | Age: ' + (row.ageMonths == null ? 'NOT ESTABLISHED' : row.ageMonths + ' months')
+         + ' | Category: ' + (row.category || 'NOT CHOSEN') + (row.guessed ? ' (SUGGESTED from the description, NOT yet confirmed by a handler)' : '') + '\n';
+    out += row.resolved
+      ? '   Band: ' + row.band + ' | Wear & tear: ' + (row.rate * 100).toFixed(1) + '% | Depreciated value: EUR ' + row.currentValue.toFixed(2) + '\n'
+      : '   CANNOT BE DEPRECIATED YET — ' + (row.category ? 'the age is not established' : 'no category has been chosen') + '. Put this item in PENDING INFORMATION; do not apply a percentage to it and do not treat it as worth nothing.\n';
+  });
+
+  out += '\nTOTALS\n';
+  out += '  Total initial cost of the listed items: EUR ' + r.totalInitial.toFixed(2) + '\n';
+  if(r.unresolved) {
+    out += '  Not yet assessable (' + r.unresolved + ' item(s)): EUR ' + r.unresolvedCost.toFixed(2) + ' — excluded from the figures below\n';
+    out += '  Assessed items, at cost: EUR ' + r.resolvedInitial.toFixed(2) + '\n';
+  }
+  out += '  Value after wear & tear: EUR ' + r.totalAfter.toFixed(2) + '\n';
+  out += '  WEAR & TEAR DEDUCTION: EUR ' + r.deduction.toFixed(2) + '\n';
+  out += '  (This is the wear & tear write-down only. It is NOT the policy deductible/excess — apply any excess separately.)\n';
+
+  var nm = twNonMonotonic(rates);
+  if(nm.length) {
+    out += '\nRATE CARD ANOMALY (state this in the financial section if any of these categories is used): ';
+    out += nm.map(function(n){ return n.category + ' falls from ' + (n.prevRate*100).toFixed(1) + '% at "' + n.prevBand + '" to ' + (n.rate*100).toFixed(1) + '% at "' + n.band + '", so an older item is valued higher than a newer one'; }).join('; ') + '.\n';
+  }
+  out += '\nHOW TO USE THIS: settlement for these items is the DEPRECIATED value, not the purchase price, where the policy indemnifies on an indemnity (wear-and-tear) basis rather than new-for-old. Show the per-item table and the deduction in the financial section. If the policy is new-for-old or waives wear & tear, say so and do not apply the deduction.\n';
+  out += '=== END WEAR & TEAR ===\n';
+  return out;
+}
+
+// ── Annex and CSV ───────────────────────────────────────────────
+function buildTWAnnexHTML(caseId) {
+  var c = getC(caseId); if(!c) return '';
+  var items = twItemsFor(c);
+  if(!items.length) return '';
+  var r = twCalculate(items);
+
+  var h = '<div style="margin-top:22px;page-break-inside:auto">';
+  h += '<div style="font-size:13px;font-weight:800;color:#1a2a72;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid #1a2a72;padding-bottom:5px;margin-bottom:4px">Annex B — Wear &amp; Tear Calculation</div>';
+  h += '<div style="font-size:10px;color:#64748b;margin-bottom:10px">HWA wear &amp; tear rate card'
+     + (twRatesAreDefault() ? '' : ' <b style="color:#b45309">(edited from the supplied card)</b>')
+     + '. Ages in calendar months from each purchase date to the date of loss' + (c.dol ? ' (' + esc(c.dol) + ')' : ' (not set)') + '.</div>';
+
+  h += '<table style="width:100%;border-collapse:collapse;font-size:10px">';
+  h += '<thead><tr style="background:#f1f5f9">'
+     + ['Item','Purchased','Age (mo)','Category','Band','T&amp;W','Cost (€)','After T&amp;W (€)'].map(function(t,i){
+         return '<th style="text-align:' + (i>=5?'right':'left') + ';padding:5px 7px;border-bottom:1px solid #cbd5e1;font-weight:700;color:#334155">' + t + '</th>';
+       }).join('') + '</tr></thead><tbody>';
+  r.rows.forEach(function(row) {
+    h += '<tr style="border-bottom:1px solid #e2e8f0">';
+    h += '<td style="padding:4px 7px;color:#0f172a">' + esc(row.name || '—')
+       + (row.guessed && row.category ? ' <span style="color:#b45309;font-size:9px">(category suggested, unconfirmed)</span>' : '') + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + esc(row.purchaseDate || '—') + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + (row.ageMonths == null ? '—' : esc(String(row.ageMonths))) + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + esc(row.category || '—') + '</td>';
+    h += '<td style="padding:4px 7px;color:#475569">' + esc(row.band || '—') + '</td>';
+    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:' + (row.resolved?'#475569':'#dc2626') + '">' + _twPct(row.rate) + '</td>';
+    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;color:#0f172a">' + row.cost.toFixed(2) + '</td>';
+    h += '<td style="padding:4px 7px;text-align:right;font-family:monospace;font-weight:700;color:' + (row.resolved?'#1a2a72':'#dc2626') + '">'
+       + (row.resolved ? row.currentValue.toFixed(2) : 'not assessed') + '</td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table>';
+
+  h += '<div style="margin-top:8px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden">';
+  var lines = [['Total initial cost', r.totalInitial, false]];
+  if(r.unresolved) {
+    lines.push([r.unresolved + ' item(s) not yet assessed — excluded below', r.unresolvedCost, false]);
+    lines.push(['Assessed items, at cost', r.resolvedInitial, false]);
+  }
+  lines.push(['Value after wear & tear', r.totalAfter, false]);
+  lines.push(['Wear & tear deduction', r.deduction, true]);
+  lines.forEach(function(l) {
+    h += '<div style="display:flex;justify-content:space-between;padding:6px 11px;' + (l[2] ? 'background:#1a2a72;color:#fff;font-weight:700' : 'border-bottom:1px solid #e2e8f0;color:#334155') + ';font-size:11px">';
+    h += '<span>' + esc(l[0]) + '</span><span style="font-family:monospace">€' + Number(l[1]).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2}) + '</span></div>';
+  });
+  h += '</div>';
+  h += '<div style="font-size:9px;color:#64748b;margin-top:5px;font-style:italic">The wear &amp; tear deduction is the depreciation write-down only; it is not the policy deductible/excess.</div>';
+
+  var nm = twNonMonotonic();
+  if(nm.length) {
+    h += '<div style="margin-top:7px;padding:7px 10px;background:#fff7ed;border:1px solid #fdba74;border-radius:5px;font-size:9px;color:#9a3412">';
+    h += '<b>Rate card note:</b> ' + nm.map(function(n){ return esc(n.category) + ' falls from ' + _twPct(n.prevRate) + ' at “' + esc(n.prevBand) + '” to ' + _twPct(n.rate) + ' at “' + esc(n.band) + '”'; }).join('; ') + ', so an older item is valued above a newer one. Reproduced as supplied.';
+    h += '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function buildTWCSV(caseId) {
+  var c = getC(caseId); if(!c) return '';
+  var items = twItemsFor(c);
+  if(!items.length) return '';
+  var r = twCalculate(items);
+
+  var rows = [['Case','Patient','Date of loss','Item','Purchase date','Age (months)','Category',
+    'Category confirmed','Age band','Wear & tear %','Purchase cost EUR','Value after T&W EUR','Imported from']];
+  r.rows.forEach(function(row) {
+    rows.push([c.caseNum || '', c.patient || '', c.dol || '', row.name, row.purchaseDate,
+      row.ageMonths == null ? '' : row.ageMonths, row.category,
+      row.category ? (row.guessed ? 'no - suggested' : 'yes') : 'no - not chosen',
+      row.band, row.rate == null ? '' : (row.rate * 100).toFixed(1),
+      row.cost.toFixed(2), row.resolved ? row.currentValue.toFixed(2) : '',
+      row.source ? 'receipt line ' + row.source : 'entered by hand']);
+  });
+  rows.push([]);
+  rows.push(['', '', '', 'Total initial cost', '', '', '', '', '', '', r.totalInitial.toFixed(2), '', '']);
+  if(r.unresolved) {
+    rows.push(['', '', '', 'Not yet assessed (' + r.unresolved + ' items)', '', '', '', '', '', '', r.unresolvedCost.toFixed(2), '', '']);
+    rows.push(['', '', '', 'Assessed items, at cost', '', '', '', '', '', '', r.resolvedInitial.toFixed(2), '', '']);
+  }
+  rows.push(['', '', '', 'Value after wear & tear', '', '', '', '', '', '', '', r.totalAfter.toFixed(2), '']);
+  rows.push(['', '', '', 'Wear & tear deduction (not the policy excess)', '', '', '', '', '', '', '', r.deduction.toFixed(2), '']);
+
+  // Text read off a document must never run as a formula when the file is
+  // opened in Excel, so anything starting with a formula character is quoted
+  // as text first.
+  return rows.map(function(row) {
+    return row.map(function(x) {
+      x = x == null ? '' : String(x);
+      if(/^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x;
+      return /[",\n;]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+    }).join(',');
+  }).join('\r\n');
+}
+
+function twExportCSV(caseId) {
+  var csv = buildTWCSV(caseId);
+  if(!csv) { toast('No items to export'); return; }
+  var c = getC(caseId) || {};
+  try {
+    // BOM so Excel reads the accented item names correctly.
+    var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'wear-and-tear-' + ((c.caseNum || caseId || 'case') + '').replace(/[^A-Za-z0-9_-]+/g, '_') + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    toast('Wear & tear CSV downloaded');
+  } catch(e) { console.warn('[T&W] CSV download failed:', e.message); toast('Could not download the CSV'); }
+}
+
+console.log('[T&W] Wear & tear calculator loaded: ' + TW_CATEGORIES.length + ' categories, ' + TW_BANDS.length + ' age bands');
+
 function injectStandardsPanels(c, cid) {
   // SLA panel → inject into eval card
   var slaEl = document.getElementById('sla_panel');
@@ -12777,6 +13489,10 @@ function injectStandardsPanels(c, cid) {
   // Document & identity integrity panel
   var dfEl = document.getElementById('docfraud_panel');
   if(dfEl) dfEl.innerHTML = renderDocFraudPanel(c);
+
+  // Wear & tear (depreciation) panel
+  var twEl = document.getElementById('tw_panel');
+  if(twEl) twEl.innerHTML = renderTWPanel(c);
 }
 
 console.log('[Standards] IPMI enhancements loaded: SLA/TAT, PA, Repatriation, Reserves, Fraud, Document & ID integrity');
