@@ -15,7 +15,8 @@
     "test:tw": "node tests/depreciation/wear-and-tear.test.mjs",
     "test:wiring": "node tests/wiring/handlers.test.mjs",
     "test:pdf": "node tests/wiring/save-pdf.test.mjs",
-    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw && npm run test:wiring && npm run test:pdf",
+    "test:comms": "node tests/comms/policy-basis.test.mjs",
+    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw && npm run test:wiring && npm run test:pdf && npm run test:comms",
     "test:files": "node tests/files/duplicate-files.test.mjs",
     "test:amounts": "node tests/files/extracted-amounts.test.mjs"
   },
