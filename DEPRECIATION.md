@@ -103,13 +103,38 @@ enough to turn a sound deduction into one that has to be withdrawn.
   pending, and state the rate card anomaly if that category is in use.
 - A **LESS: Wear & tear** line in the mandatory financial calculation.
 
+## Everywhere the figures go
+
+Once items are on a case, the same computed figures reach every place that
+quotes money, so none of them can disagree with the others:
+
+| Where | What it gets |
+|---|---|
+| The AI evaluation | `buildTWBlock()` — the per-item table, the totals and the deduction, as established fact the model is told not to recompute |
+| The case chat | the same block, so "calculate the eligible amount" answers on depreciated values rather than purchase prices |
+| The saved evaluation report | **Annex B**, on its own page, with its own CSV download |
+| The evaluation PDF | Annex A and Annex B together |
+| **Extract → Excel** | a second **Wear & tear** sheet beside Receipts |
+| The panel | **Download CSV** |
+
+Annex B is kept out of Annex A's block deliberately. Annex A is headed
+"every figure read from the documents … not re-keyed by hand"; the wear and
+tear figures are *computed* from the rate card, so putting them under that
+note would misdescribe them, and an insurer querying a depreciation deduction
+wants that sheet on its own.
+
+Imported items are keyed on the receipt's **filename** plus the line's
+position within that receipt. Keying on the invoice's position in the list
+meant that re-extracting the documents in a different order pointed a key at a
+different line, which could duplicate one item and skip another.
+
 ## Tests
 
 ```
 npm run test:tw
 ```
 
-50 checks. The ones worth knowing about:
+77 checks. The ones worth knowing about:
 
 - The rate table is compared cell by cell against a second, independent
   transcription of the sheet, so a future edit cannot quietly drift from it.
@@ -124,3 +149,10 @@ npm run test:tw
   Jewellery, not Clothing.
 - An incomplete stored rate card is refused rather than partly applied.
 - Item text that starts with `=` cannot run as a formula in Excel.
+- Annex B is proved to sit outside Annex A's heading and note, with its own
+  download, on its own page.
+- Re-importing after the receipts are re-extracted in a different order is
+  proved not to duplicate an item.
+- A source-level check proves the figures are still wired into all six
+  consumers above; the chat's context cannot be asserted through the UI
+  without calling the live API, so the wiring itself is asserted.

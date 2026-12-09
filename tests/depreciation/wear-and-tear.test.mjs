@@ -10,6 +10,7 @@
 //   npm run test:tw
 
 import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -336,6 +337,115 @@ check('an age of exactly 0 months shows in the box, not blank',
   /value="0"/.test(zero.html), (zero.html.match(/type="number"[^>]*value="[^"]*"/g) || []).join(' | '));
 check('an age of 0 months resolves to the 0% band, at full value',
   zero.resolved === true && zero.rate === 0 && zero.value === 120, JSON.stringify(zero));
+
+// ── 12. The two annexes stay separate in the saved report ───────
+// Annex B is computed from the rate card, not read off a document, so it must
+// not sit under Annex A's heading or its "every figure read from the
+// documents" note, and it needs a download of its own.
+const split = await page.evaluate(() => {
+  const caseId = 'tw-split';
+  CASES = [{ id: caseId, caseNum: 'MAP-1803', patient: 'Split Patient', dol: '2026-06-15',
+    eval: 'Body.\n\nDECISION: PARTIALLY APPROVED\nAPPROVED AMOUNT: EUR 500.00', lastDecision: 'PARTIALLY APPROVED',
+    twItems: [{ name: 'Laptop', cost: 1000, ageMonths: 30, category: 'Electronic Equipment', purchaseDate: '2023-12-15' }] }];
+  localStorage.setItem('invs_' + caseId, JSON.stringify([
+    { filename: 'r.pdf', totalEUR: 100, cur: 'EUR',
+      data: { provider_name: 'Shop', currency: 'EUR', purchase_date: '2026-05-15', total: 100,
+        line_items: [{ description: 'Shirt', category: 'other', total: 100 }] } },
+  ]));
+  return {
+    withTW: buildInvoiceAnnexHTML(caseId),
+    withoutTW: buildInvoiceAnnexHTML(caseId, true),
+    twOnly: buildTWAnnexHTML(caseId),
+  };
+});
+check('the PDF annex still carries both annexes', /Annex B/.test(split.withTW) && /Shirt/.test(split.withTW), 'missing one');
+check('the invoice annex can be built without Annex B',
+  !/Annex B/.test(split.withoutTW) && /Shirt/.test(split.withoutTW), 'skipTW did not exclude it');
+
+const saved = await page.evaluate(() => {
+  const caseId = 'tw-split';
+  if (!getC(caseId)) throw new Error('fixture broken: case not resolvable, test would prove nothing');
+  // saveEvalAsDocument writes into FILES; read the generated HTML back out.
+  FILES = []; _filesForCaseId = caseId; window._currentCaseId = caseId;
+  saveEvalAsDocument(caseId, getC(caseId).eval, 'PARTIALLY APPROVED');
+  const rep = FILES.find(f => f._isEvalReport);
+  if (!rep) return { ok: false };
+  const html = decodeURIComponent(escape(atob(String(rep.data).split(',')[1])));
+  const aIdx = html.indexOf('Annex A');
+  const bIdx = html.indexOf('Annex B');
+  const noteIdx = html.indexOf('not re-keyed by hand');
+  return { ok: true, html, aIdx, bIdx, noteIdx };
+});
+check('an evaluation report was saved', saved.ok === true, 'no report file');
+check('the saved report carries both annexes, A before B',
+  saved.aIdx > -1 && saved.bIdx > saved.aIdx, `A@${saved.aIdx} B@${saved.bIdx}`);
+check('Annex B is not described by Annex A\'s "read off the documents" note',
+  saved.noteIdx > -1 && saved.noteIdx < saved.bIdx, `note@${saved.noteIdx} B@${saved.bIdx}`);
+check('the saved report offers the wear & tear workings as their own download',
+  /download="Wear_and_tear_/.test(saved.html), 'no wear & tear download');
+check('the two downloads are separate files',
+  /download="Extracted_amounts_/.test(saved.html) && /download="Wear_and_tear_/.test(saved.html), 'only one download');
+check('the wear & tear download is on its own page',
+  !!saved.html && saved.html.lastIndexOf('page-break-before:always', saved.bIdx) > saved.aIdx,
+  'no page break before Annex B');
+
+// ── 13. The rows behind the CSV and the Excel sheet are one source ──
+const rows = await page.evaluate(() => {
+  const r = buildTWRows('tw-split');
+  const csv = buildTWCSV('tw-split');
+  return { rows: r, csvFirstLine: csv.split('\r\n')[0], empty: buildTWRows('nope') };
+});
+check('the workings are available as rows for the Excel sheet',
+  Array.isArray(rows.rows) && rows.rows.length > 2 && rows.rows[0][0] === 'Case',
+  JSON.stringify((rows.rows || [])[0] || []).slice(0, 80));
+check('the CSV is built from those same rows',
+  rows.csvFirstLine.startsWith('Case,Patient'), rows.csvFirstLine.slice(0, 60));
+check('a case with no items yields no rows', Array.isArray(rows.empty) && rows.empty.length === 0, JSON.stringify(rows.empty));
+
+// ── 14. Re-import survives the receipts being reordered ─────────
+// The source key used to be the invoice's position in the list, so a
+// re-extraction that returned them in a different order pointed the key at a
+// different line — duplicating one item and skipping another.
+const reorder = await page.evaluate(() => {
+  const caseId = 'tw-reorder';
+  CASES = [{ id: caseId, caseNum: 'MAP-1804', patient: 'P', dol: '2026-06-15' }];
+  const A = { filename: 'alpha.pdf', totalEUR: 100, cur: 'EUR',
+    data: { provider_name: 'Alpha', currency: 'EUR', purchase_date: '2026-05-15', total: 100,
+      line_items: [{ description: 'Rain jacket', category: 'other', total: 100 }] } };
+  const B = { filename: 'beta.pdf', totalEUR: 60, cur: 'EUR',
+    data: { provider_name: 'Beta', currency: 'EUR', purchase_date: '2026-04-15', total: 60,
+      line_items: [{ description: 'Cotton socks 3 pack', category: 'other', total: 60 }] } };
+  localStorage.setItem('invs_' + caseId, JSON.stringify([A, B]));
+  twImportFromReceipts(caseId);
+  const afterFirst = (getC(caseId).twItems || []).length;
+  localStorage.setItem('invs_' + caseId, JSON.stringify([B, A]));   // re-extracted, other order
+  twImportFromReceipts(caseId);
+  const items = getC(caseId).twItems || [];
+  return { afterFirst, afterReorder: items.length, names: items.map(i => i.name) };
+});
+check('both receipt lines import', reorder.afterFirst === 2, `got ${reorder.afterFirst}`);
+check('re-importing after the receipts are reordered does not duplicate',
+  reorder.afterReorder === 2, `got ${reorder.afterReorder}: ${reorder.names.join(', ')}`);
+
+// ── 15. Every consumer of the case data is wired up ─────────────
+// The case chat builds its own context, separate from the evaluation prompt.
+// Without the wear & tear block a question like "calculate the eligible
+// amount" is answered at full purchase price, because the chat sees the
+// receipts but not the depreciation already worked out on the case. There is
+// no way to assert this through the UI without calling the live API, so the
+// wiring itself is asserted.
+const src = readFileSync(path.resolve(HERE, '..', '..', 'index.html'), 'utf8');
+const consumers = [
+  ['the evaluation prompt', /buildTWBlock\(caseId\)/],
+  ['the case chat context', /buildTWBlock\(id\)/],
+  ['the saved report and the PDF', /buildTWAnnexHTML\(caseId\)/],
+  ['the report download', /buildTWCSV\(caseId\)/],
+  ['the Excel export', /buildTWRows\(caseId\)/],
+  ['the case panel', /renderTWPanel\(c\)/],
+];
+const unwired = consumers.filter(([, re]) => !re.test(src)).map(([name]) => name);
+check('the figures reach the evaluation, the chat, the report, the PDF and Excel',
+  unwired.length === 0, 'not wired into: ' + unwired.join(', '));
 
 const pageErrsAfter = errors.length;
 check('no page errors were raised by any of this', pageErrsAfter === 0, errors.join(' | '));
