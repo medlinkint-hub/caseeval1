@@ -8578,6 +8578,98 @@ function clearAll() { CASES=[]; save(); updBadges(); renderDash(); toast('All da
 // reasons and cited clauses are at the END. Sending only the first few
 // thousand characters (as before) gave the reply writer the header and none of
 // the reasoning. Strip the header and keep the start and the end.
+// ── The policy wording behind a decision, for the client ────────
+//
+// A client told their claim is limited or declined is entitled to see the
+// words that say so. Without this the email could only write "according to
+// the policy terms", which is exactly what rule 5 forbids, or paraphrase a
+// clause as though quoting it.
+//
+// Nothing here is generated: the clause reference comes from the evaluation,
+// and the quoted sentences are cut verbatim out of the stored wording. Where
+// there is no wording, the block says so and the email is told to cite
+// nothing rather than reconstruct it.
+
+// The clause the evaluation itself cited, if any.
+function citedClauseFor(c) {
+  var m = String((c && c.eval) || '').match(/POLICY CLAUSE\s*:\s*([^\n]+)/i);
+  if(!m) return '';
+  var v = m[1].replace(/[*_#]/g, '').trim();
+  return /^NOT APPLICABLE/i.test(v) ? '' : v;
+}
+
+// Passages of the wording that the clause reference points at. Searched on
+// the reference's own numbers and distinctive words, so what comes back is
+// the policy's text and not a summary of it.
+function policyExcerpts(wording, clauseRef, maxExcerpts, span) {
+  var w = String(wording || '');
+  if(w.length < 50) return [];
+  maxExcerpts = maxExcerpts || 3; span = span || 700;
+  var terms = [];
+  String(clauseRef || '').replace(/\d+(?:\.\d+)*(?:\([a-z0-9]+\))?/gi, function(t){ terms.push(t); return t; });
+  String(clauseRef || '').toLowerCase().replace(/[a-z][a-z-]{4,}/g, function(t){
+    if(['section','clause','policy','under','terms','wording','general','paragraph'].indexOf(t) === -1) terms.push(t);
+    return t;
+  });
+  if(!terms.length) return [];
+
+  var hits = [];
+  terms.forEach(function(t){
+    var esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var re = new RegExp('(^|[^\\w.])' + esc + '([^\\w]|$)', 'gi');
+    var m, guard = 0;
+    while((m = re.exec(w)) && guard++ < 40) hits.push(m.index);
+  });
+  if(!hits.length) return [];
+  hits.sort(function(a, b){ return a - b; });
+
+  var out = [];
+  hits.forEach(function(i){
+    var start = Math.max(0, i - Math.floor(span * 0.3));
+    var end = Math.min(w.length, i + Math.floor(span * 0.7));
+    // Skip anything overlapping a passage already taken.
+    for(var k = 0; k < out.length; k++) if(start < out[k].end && end > out[k].start) return;
+    if(out.length >= maxExcerpts) return;
+    var text = w.slice(start, end).replace(/\s+/g, ' ').trim();
+    if(start > 0) text = '…' + text;
+    if(end < w.length) text = text + '…';
+    out.push({ start: start, end: end, text: text });
+  });
+  return out.map(function(o){ return o.text; });
+}
+
+// The block handed to every client-facing email.
+function buildPolicyBasisBlock(c) {
+  if(!c) return '';
+  var decision = c.lastDecision || '';
+  var clause = citedClauseFor(c);
+  var pol = (typeof twPolicyWordingFor === 'function') ? twPolicyWordingFor(c) : { wording: '', name: '' };
+
+  var out = '\n=== POLICY BASIS — QUOTE THIS TO THE CLIENT ===\n';
+  if(decision) out += 'Decision: ' + decision + '\n';
+
+  if(!pol.wording || pol.wording.trim().length < 50) {
+    out += 'NO POLICY WORDING IS STORED FOR THIS CASE.\n';
+    out += (clause ? 'The evaluation cited: ' + clause + '\n' : '');
+    out += 'You therefore have NO wording to quote. Explain the decision in plain words, do NOT quote, cite, paraphrase or reconstruct any clause, section number or policy term, and tell the client the exact policy wording will be sent on request.\n';
+    out += '=== END POLICY BASIS ===\n';
+    return out;
+  }
+
+  out += 'Policy: ' + (pol.name || 'the policy on file') + '\n';
+  if(clause) out += 'Clause cited in the evaluation: ' + clause + '\n';
+  var ex = policyExcerpts(pol.wording, clause, 3, 700);
+  if(ex.length) {
+    out += '\nVERBATIM WORDING — copy the relevant sentence into the email inside quotation marks:\n';
+    ex.forEach(function(t, i){ out += (i + 1) + '. "' + t + '"\n'; });
+    out += '\nQuote only what actually supports the decision. If none of these passages does, say so plainly and quote nothing.\n';
+  } else {
+    out += '\nThe stored wording could not be matched to that clause reference, so NO verbatim passage is available. Do NOT reconstruct one: explain the decision in plain words and say the exact wording will be sent on request.\n';
+  }
+  out += '=== END POLICY BASIS ===\n';
+  return out;
+}
+
 function _evalForComms(evalText, maxChars) {
   var t = String(evalText || '').replace(/\*\*/g, '');
   if(!t) return '';
@@ -8652,6 +8744,8 @@ function _commsRules(toneDesc) {
     + '3. Use the client\'s name if known (signature, salutation or case data). Include the claim reference number. '
     + '4. Answer EVERY question or point in the client\'s latest message — none may be skipped. If they asked several things, answer each in its own short paragraph or numbered point. '
     + '5. Base every fact on the CASE DETAILS and EVALUATION provided. Explain decisions with the actual reason and the policy clause/limit cited in the evaluation — never a vague "according to the policy terms". '
+    + '5a. POLICY BASIS: where a POLICY BASIS block is supplied, the client must be shown the words the decision rests on. Quote the relevant sentence from it VERBATIM, inside quotation marks, and name the section it comes from, so the client can find it in their own policy document. Quote only what genuinely supports the decision, and keep it short — one or two sentences, not the whole passage. '
+    + '5b. NEVER invent, reconstruct, paraphrase-as-a-quote, or guess policy wording, a clause number or a section name. If the POLICY BASIS block says no wording is stored, or that no passage matched, explain the decision in plain words, cite NOTHING, and tell the client the exact policy wording will be sent on request. A quotation mark around words the policy does not contain is a serious error. '
     + '6. NEVER invent facts, amounts, dates, deadlines, turnaround times, phone numbers, email addresses, portal links or procedures. Where the email needs one that is not in the case data, write a placeholder in square brackets for the claims handler to fill, e.g. [CONFIRM: payment date] or [CONFIRM: appeal deadline]. '
     + '7. Never promise an outcome, a reversal, or a payment that the evaluation does not support. '
     + '8. No insurance jargon — explain any technical term in plain words. Do not mention internal tools, AI, or the evaluation itself; speak as the TPA. '
@@ -8684,6 +8778,7 @@ async function draftEmail(id) {
     +'\nStatus: '+(c.status||'—')+'\nDecision: '+(c.lastDecision||'—')+'\nAmount Claimed: '+(c.currency||'EUR')+' '+(c.amountClaimed||'—')
     +(c.amountApproved?'\nAmount Approved: EUR '+c.amountApproved:'')
     +(c.eval?'\n\n=== EVALUATION (internal — inform the email, do not quote it) ===\n'+_evalForComms(c.eval, 15000):'')
+    +buildPolicyBasisBlock(c)
     +(_commsHistory(c)?'\n\n=== EMAILS ALREADY SENT ON THIS CASE ===\n'+_commsHistory(c):''));
   var _mD=_maskComms(prompt,_knownD); pseudoReset(); prompt=pseudonymise(_mD.text,_knownD); var _mapD=_mD.map, _mapDP=getPseudoMap();
   var sys=_commsRules('professional and empathetic — warm but clear');
@@ -8898,6 +8993,7 @@ async function generatePatientReply1(id) {
     +'Pre-Auth Status: '+(c.paStatus||'—')+'\n'
     +(c.diagnosis||c.desc?'Diagnosis: '+((c.diagnosis||c.desc||'').substring(0,200))+'\n':'')
     +(c.eval?'\n=== EVALUATION (internal — inform the reply, do NOT quote it verbatim) ===\n'+_evalForComms(c.eval, responseType==='final_decision' ? 40000 : 20000)+'\n':'')
+    +buildPolicyBasisBlock(c)
     +(_commsHistory(c)?'\n=== EMAILS ALREADY SENT TO THE CLIENT ON THIS CASE ===\n'+_commsHistory(c)+'\n':'')
     +'\n=== INCOMING CLIENT EMAIL ===\n'
     +(emailFrom?'From: '+emailFrom+'\n':'')

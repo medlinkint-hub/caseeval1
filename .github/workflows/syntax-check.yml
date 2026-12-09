@@ -83,3 +83,9 @@ jobs:
 
       - name: Save PDF produces the evaluation and its annexes
         run: npm run test:pdf
+
+      # A client told their claim is limited or declined is entitled to see the
+      # words that say so — and must never be shown a clause the policy does
+      # not contain.
+      - name: Client emails carry the wording behind the decision
+        run: npm run test:comms
