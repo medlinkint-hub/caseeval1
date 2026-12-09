@@ -5334,6 +5334,189 @@ function openCase(id) { window._currentCaseId = id;
 }
 
 
+// The same rows the Excel export produces, as CSV text. Used to embed a
+// downloadable copy inside the saved evaluation report, so the report is
+// self-contained: whoever opens it months later gets the figures as a
+// spreadsheet without needing the app, an account or a network connection.
+function buildInvoiceCSV(caseId) {
+  var c = getC(caseId) || {};
+  var invs = [];
+  try { invs = getInvoices(caseId) || []; } catch(e) { invs = []; }
+  if(!invs.length) return '';
+
+  var header = ['Case','Patient','File','Merchant / provider','Document type','Purchase date','Time',
+    'Date as printed','Date confidence','Date note','Item','Item (original)','Category','Qty','Unit price',
+    'Item total','Item date (if different)','Currency','Item total EUR','Receipt total','Receipt total EUR',
+    'Card ending','Ref / invoice no.','Country','City','Notes'];
+  var rows = [header];
+
+  invs.forEach(function(inv){
+    var v = _invView(inv), d = inv.data || {};
+    var cur = (d.currency || inv.cur || '').toUpperCase();
+    var curOk = !!cur && cur !== '?' && cur !== 'NULL'; // unknown currency: no EUR figure
+    if(!curOk) cur = '';
+    var tot = parseFloat(d.total || inv.rawTotal || 0) || 0;
+    var totEUR = curOk ? toEUR(tot, cur) : '';
+    var base = [c.caseNum||'', c.patient||'', inv.filename||'', v.provider, v.kind, v.date, v.time,
+                v.dateAsPrinted, v.dateConf, v.dateNote];
+    var items = v.items.length ? v.items : [{desc:'(no line items)', orig:'', category:'', qty:'', unit:'', total:'', date:''}];
+    items.forEach(function(it){
+      var itEUR = (curOk && it.total !== '') ? toEUR(parseFloat(it.total)||0, cur) : '';
+      rows.push(base.concat([it.desc, it.orig, it.category, it.qty==null?'':it.qty, it.unit==null?'':it.unit,
+        it.total, (it.date && it.date!==v.date) ? it.date : '', cur, itEUR, tot, totEUR,
+        v.card, v.ref, v.country, v.city, d.notes||'']));
+    });
+  });
+
+  // Text read off a document must never run as a formula when the file is
+  // opened in Excel, so anything starting with a formula character is quoted
+  // as text first.
+  return rows.map(function(r) {
+    return r.map(function(x) {
+      x = x==null ? '' : String(x);
+      if(/^[=+\-@\t\r]/.test(x) && !/^-?\d+(\.\d+)?$/.test(x)) x = "'" + x;
+      return /[",\n;]/.test(x) ? '"'+x.replace(/"/g,'""')+'"' : x;
+    }).join(',');
+  }).join('\r\n');
+}
+
+// Renders every extracted amount — each invoice, each line item, categories,
+// quantities, unit prices, eligibility and the grand total — as a self-contained
+// HTML annex.
+//
+// One implementation, used by both the evaluation PDF and the evaluation report
+// saved to the case. It used to exist only inside exportEvalPDF, so the saved
+// report — the copy people open months later and send to an insurer — carried
+// the verdict with no itemised backing for the figures it rested on.
+function buildInvoiceAnnexHTML(caseId) {
+  var invs = [];
+  try { invs = getInvoices(caseId) || []; } catch(e) { invs = []; }
+  if(!invs.length) return '';
+
+  var invGrandEUR = 0;      // sum of all invoice totals in EUR
+  var invHasData  = false;  // true if at least one invoice has a readable total
+  invs.forEach(function(inv){
+    var eurAmt = inv.totalEUR || 0;
+    if(eurAmt > 0) { invGrandEUR += eurAmt; invHasData = true; }
+    else if(parseFloat((inv.data&&inv.data.total)||0) > 0) {
+      var rawT = parseFloat((inv.data&&inv.data.total)||0);
+      var cur  = ((inv.data&&inv.data.currency)||inv.cur||'EUR').toUpperCase();
+      var eur  = (typeof toEUR==='function') ? toEUR(rawT,cur) : rawT;
+      invGrandEUR += eur; invHasData = true;
+    }
+  });
+
+    // ── Build invoice & payment table HTML ──
+    var invTableHtml = '';
+    if(invs.length > 0) {
+      invTableHtml += '<div style="margin:16px 0;page-break-inside:avoid">';
+      invTableHtml += '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#1a2a72;border-bottom:2px solid #1a2a72;padding-bottom:6px;margin-bottom:10px">Invoices &amp; Payment Receipt Details</div>';
+    
+      invs.forEach(function(inv, idx) {
+        var d = inv.data || {};
+        var cur = (d.currency || inv.cur || 'EUR').toUpperCase();
+        var rawTotal    = parseFloat(d.total    || inv.rawTotal || 0);
+        var rawSubtotal = parseFloat(d.subtotal || 0);
+        var rawTax      = parseFloat(d.tax      || 0);
+        var rawDiscount = parseFloat(d.discount || 0);
+        var rawDeposit  = parseFloat(d.deposit_paid || 0);
+        var rawOutstand = parseFloat(d.outstanding  || 0);
+        var eurTotal    = inv.totalEUR || (typeof toEUR==='function'?toEUR(rawTotal,cur):rawTotal) || 0;
+        var lineItems   = d.line_items || [];
+        var provider    = d.provider_name || d.provider || inv.filename || '—';
+        var invNum      = d.invoice_number || '—';
+        var invDate     = d.purchase_date || d.invoice_date || d.date || '—';
+        var payMethod   = d.payment_method || '—';
+        var notes       = d.notes || '';
+
+        invTableHtml += '<div style="border:1px solid #e2e8f0;border-radius:6px;margin-bottom:12px;overflow:hidden">';
+        // Invoice card header
+        invTableHtml += '<div style="background:#1a2a72;color:#fff;padding:7px 12px;display:flex;justify-content:space-between;align-items:center">';
+        invTableHtml += '<div><span style="font-weight:700;font-size:12px">'+esc(provider)+'</span>';
+        if(invNum!=='—') invTableHtml += ' <span style="font-size:10px;opacity:.8;margin-left:8px">Ref: '+esc(invNum)+'</span>';
+        invTableHtml += '</div>';
+        invTableHtml += '<div style="font-family:monospace;font-weight:700;font-size:13px">'+cur+' '+rawTotal.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>';
+        invTableHtml += '</div>';
+        // Invoice meta row
+        invTableHtml += '<div style="display:flex;gap:16px;padding:6px 12px;background:#f8fafc;font-size:10px;color:#64748b;border-bottom:1px solid #e2e8f0">';
+        invTableHtml += '<span><strong>Date:</strong> '+esc(invDate)+'</span>';
+        invTableHtml += '<span><strong>Invoice #:</strong> '+esc(invNum)+'</span>';
+        invTableHtml += '<span><strong>File:</strong> '+esc(inv.filename||'—')+'</span>';
+        if(payMethod!=='—') invTableHtml += '<span><strong>Payment:</strong> '+esc(payMethod)+'</span>';
+        invTableHtml += '</div>';
+        // Line items table
+        if(lineItems.length > 0) {
+          invTableHtml += '<table style="width:100%;border-collapse:collapse;font-size:10.5px">';
+          invTableHtml += '<thead><tr style="background:#f1f5f9">';
+          invTableHtml += '<th style="text-align:left;padding:5px 10px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0">Description</th>';
+          invTableHtml += '<th style="text-align:center;padding:5px 8px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Category</th>';
+          invTableHtml += '<th style="text-align:right;padding:5px 8px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Qty</th>';
+          invTableHtml += '<th style="text-align:right;padding:5px 10px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Unit Price</th>';
+          invTableHtml += '<th style="text-align:right;padding:5px 10px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Total ('+cur+')</th>';
+          invTableHtml += '<th style="text-align:center;padding:5px 8px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">IPMI</th>';
+          invTableHtml += '</tr></thead><tbody>';
+          lineItems.forEach(function(it, i) {
+            var itTotal = parseFloat(it.total||0);
+            var itUnit  = parseFloat(it.unit_price||0);
+            var itQty   = parseFloat(it.quantity||1);
+            var eligColor = it.ipmi_eligibility==='eligible'?'#16a34a':it.ipmi_eligibility==='excluded'?'#dc2626':'#d97706';
+            var eligLabel = it.ipmi_eligibility==='eligible'?'✓':it.ipmi_eligibility==='excluded'?'✗':'?';
+            var bgRow = i%2===0?'#fff':'#f9fafb';
+            invTableHtml += '<tr style="background:'+bgRow+'">';
+            invTableHtml += '<td style="padding:5px 10px;color:#1e293b;max-width:220px">';
+            invTableHtml += '<div style="font-weight:500">'+esc(it.description||it.desc||'—')+'</div>';
+            if(it.original_description && it.original_description !== (it.description||it.desc)) {
+              invTableHtml += '<div style="font-size:9px;color:#94a3b8;font-style:italic">'+esc(it.original_description)+'</div>';
+            }
+            if(it.date) invTableHtml += '<div style="font-size:9px;color:#94a3b8">'+esc(it.date)+'</div>';
+            invTableHtml += '</td>';
+            invTableHtml += '<td style="padding:5px 8px;text-align:center;font-size:10px;color:#64748b">'+esc((it.category||'—').replace(/_/g,' '))+'</td>';
+            invTableHtml += '<td style="padding:5px 8px;text-align:right;font-family:monospace">'+itQty+'</td>';
+            invTableHtml += '<td style="padding:5px 10px;text-align:right;font-family:monospace">'+(itUnit>0?itUnit.toLocaleString('en',{minimumFractionDigits:2}):'—')+'</td>';
+            invTableHtml += '<td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:600">'+(itTotal>0?itTotal.toLocaleString('en',{minimumFractionDigits:2}):'—')+'</td>';
+            invTableHtml += '<td style="padding:5px 8px;text-align:center;font-weight:700;color:'+eligColor+'" title="'+(it.eligibility_reason||'')+'">'+eligLabel+'</td>';
+            invTableHtml += '</tr>';
+          });
+          invTableHtml += '</tbody></table>';
+        }
+        // Financial summary row: subtotal / tax / discount / total / deposit / outstanding
+        invTableHtml += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:0;border-top:1px solid #e2e8f0">';
+        var fRows = [];
+        if(rawSubtotal>0) fRows.push({l:'Subtotal',v:cur+' '+rawSubtotal.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
+        if(rawTax>0)      fRows.push({l:'Tax / VAT',v:cur+' '+rawTax.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
+        if(rawDiscount>0) fRows.push({l:'Discount',v:'— '+cur+' '+rawDiscount.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
+        fRows.push({l:'TOTAL',v:cur+' '+rawTotal.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2}),dark:true});
+        if(cur!=='EUR'&&eurTotal>0) fRows.push({l:'Total (EUR)',v:'≈ €'+eurTotal.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
+        if(rawDeposit>0)  fRows.push({l:'Deposit Paid',v:cur+' '+rawDeposit.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
+        if(rawOutstand>0) fRows.push({l:'Outstanding',v:cur+' '+rawOutstand.toLocaleString('en',{minimumFractionDigits:2}),dark:false,red:true});
+        fRows.forEach(function(fr){
+          invTableHtml += '<div style="padding:7px 12px;border-right:1px solid #e2e8f0;background:'+(fr.dark?'#1a2a72':'#f8fafc')+'">';
+          invTableHtml += '<div style="font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:'+(fr.dark?'rgba(255,255,255,.7)':'#64748b')+'">'+fr.l+'</div>';
+          invTableHtml += '<div style="font-family:monospace;font-weight:700;font-size:12px;color:'+(fr.dark?'#fff':fr.red?'#dc2626':'#1a2a72')+'">'+fr.v+'</div>';
+          invTableHtml += '</div>';
+        });
+        invTableHtml += '</div>';
+        // Notes
+        if(notes) {
+          invTableHtml += '<div style="padding:6px 12px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;font-style:italic;background:#fffbf0">';
+          invTableHtml += '📝 '+esc(notes);
+          invTableHtml += '</div>';
+        }
+        invTableHtml += '</div>'; // end card
+      }); // end forEach inv
+
+      // Grand total across all invoices (EUR)
+      if(invHasData && invs.length > 1) {
+        invTableHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#1a2a72;border-radius:6px;color:#fff;margin-top:4px">';
+        invTableHtml += '<span style="font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em">Grand Total (EUR)</span>';
+        invTableHtml += '<span style="font-family:monospace;font-weight:800;font-size:16px">€'+invGrandEUR.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})+'</span>';
+        invTableHtml += '</div>';
+      }
+      invTableHtml += '</div>'; // end section wrapper
+
+  return invTableHtml;
+}
+
 function exportEvalPDF(caseId) {
   var c = getC(caseId || window._currentCaseId);
   if(!c || !c.eval) { toast('No evaluation to export'); return; }
@@ -5390,113 +5573,9 @@ function exportEvalPDF(caseId) {
     }
   }
 
-  // ── Build invoice & payment table HTML ──
-  var invTableHtml = '';
-  if(invs.length > 0) {
-    invTableHtml += '<div style="margin:16px 0;page-break-inside:avoid">';
-    invTableHtml += '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#1a2a72;border-bottom:2px solid #1a2a72;padding-bottom:6px;margin-bottom:10px">Invoices &amp; Payment Receipt Details</div>';
-    
-    invs.forEach(function(inv, idx) {
-      var d = inv.data || {};
-      var cur = (d.currency || inv.cur || 'EUR').toUpperCase();
-      var rawTotal    = parseFloat(d.total    || inv.rawTotal || 0);
-      var rawSubtotal = parseFloat(d.subtotal || 0);
-      var rawTax      = parseFloat(d.tax      || 0);
-      var rawDiscount = parseFloat(d.discount || 0);
-      var rawDeposit  = parseFloat(d.deposit_paid || 0);
-      var rawOutstand = parseFloat(d.outstanding  || 0);
-      var eurTotal    = inv.totalEUR || (typeof toEUR==='function'?toEUR(rawTotal,cur):rawTotal) || 0;
-      var lineItems   = d.line_items || [];
-      var provider    = d.provider_name || d.provider || inv.filename || '—';
-      var invNum      = d.invoice_number || '—';
-      var invDate     = d.purchase_date || d.invoice_date || d.date || '—';
-      var payMethod   = d.payment_method || '—';
-      var notes       = d.notes || '';
-
-      invTableHtml += '<div style="border:1px solid #e2e8f0;border-radius:6px;margin-bottom:12px;overflow:hidden">';
-      // Invoice card header
-      invTableHtml += '<div style="background:#1a2a72;color:#fff;padding:7px 12px;display:flex;justify-content:space-between;align-items:center">';
-      invTableHtml += '<div><span style="font-weight:700;font-size:12px">'+esc(provider)+'</span>';
-      if(invNum!=='—') invTableHtml += ' <span style="font-size:10px;opacity:.8;margin-left:8px">Ref: '+esc(invNum)+'</span>';
-      invTableHtml += '</div>';
-      invTableHtml += '<div style="font-family:monospace;font-weight:700;font-size:13px">'+cur+' '+rawTotal.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>';
-      invTableHtml += '</div>';
-      // Invoice meta row
-      invTableHtml += '<div style="display:flex;gap:16px;padding:6px 12px;background:#f8fafc;font-size:10px;color:#64748b;border-bottom:1px solid #e2e8f0">';
-      invTableHtml += '<span><strong>Date:</strong> '+esc(invDate)+'</span>';
-      invTableHtml += '<span><strong>Invoice #:</strong> '+esc(invNum)+'</span>';
-      invTableHtml += '<span><strong>File:</strong> '+esc(inv.filename||'—')+'</span>';
-      if(payMethod!=='—') invTableHtml += '<span><strong>Payment:</strong> '+esc(payMethod)+'</span>';
-      invTableHtml += '</div>';
-      // Line items table
-      if(lineItems.length > 0) {
-        invTableHtml += '<table style="width:100%;border-collapse:collapse;font-size:10.5px">';
-        invTableHtml += '<thead><tr style="background:#f1f5f9">';
-        invTableHtml += '<th style="text-align:left;padding:5px 10px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0">Description</th>';
-        invTableHtml += '<th style="text-align:center;padding:5px 8px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Category</th>';
-        invTableHtml += '<th style="text-align:right;padding:5px 8px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Qty</th>';
-        invTableHtml += '<th style="text-align:right;padding:5px 10px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Unit Price</th>';
-        invTableHtml += '<th style="text-align:right;padding:5px 10px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">Total ('+cur+')</th>';
-        invTableHtml += '<th style="text-align:center;padding:5px 8px;font-weight:600;color:#374151;border-bottom:1px solid #e2e8f0;white-space:nowrap">IPMI</th>';
-        invTableHtml += '</tr></thead><tbody>';
-        lineItems.forEach(function(it, i) {
-          var itTotal = parseFloat(it.total||0);
-          var itUnit  = parseFloat(it.unit_price||0);
-          var itQty   = parseFloat(it.quantity||1);
-          var eligColor = it.ipmi_eligibility==='eligible'?'#16a34a':it.ipmi_eligibility==='excluded'?'#dc2626':'#d97706';
-          var eligLabel = it.ipmi_eligibility==='eligible'?'✓':it.ipmi_eligibility==='excluded'?'✗':'?';
-          var bgRow = i%2===0?'#fff':'#f9fafb';
-          invTableHtml += '<tr style="background:'+bgRow+'">';
-          invTableHtml += '<td style="padding:5px 10px;color:#1e293b;max-width:220px">';
-          invTableHtml += '<div style="font-weight:500">'+esc(it.description||it.desc||'—')+'</div>';
-          if(it.original_description && it.original_description !== (it.description||it.desc)) {
-            invTableHtml += '<div style="font-size:9px;color:#94a3b8;font-style:italic">'+esc(it.original_description)+'</div>';
-          }
-          if(it.date) invTableHtml += '<div style="font-size:9px;color:#94a3b8">'+esc(it.date)+'</div>';
-          invTableHtml += '</td>';
-          invTableHtml += '<td style="padding:5px 8px;text-align:center;font-size:10px;color:#64748b">'+esc((it.category||'—').replace(/_/g,' '))+'</td>';
-          invTableHtml += '<td style="padding:5px 8px;text-align:right;font-family:monospace">'+itQty+'</td>';
-          invTableHtml += '<td style="padding:5px 10px;text-align:right;font-family:monospace">'+(itUnit>0?itUnit.toLocaleString('en',{minimumFractionDigits:2}):'—')+'</td>';
-          invTableHtml += '<td style="padding:5px 10px;text-align:right;font-family:monospace;font-weight:600">'+(itTotal>0?itTotal.toLocaleString('en',{minimumFractionDigits:2}):'—')+'</td>';
-          invTableHtml += '<td style="padding:5px 8px;text-align:center;font-weight:700;color:'+eligColor+'" title="'+(it.eligibility_reason||'')+'">'+eligLabel+'</td>';
-          invTableHtml += '</tr>';
-        });
-        invTableHtml += '</tbody></table>';
-      }
-      // Financial summary row: subtotal / tax / discount / total / deposit / outstanding
-      invTableHtml += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:0;border-top:1px solid #e2e8f0">';
-      var fRows = [];
-      if(rawSubtotal>0) fRows.push({l:'Subtotal',v:cur+' '+rawSubtotal.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
-      if(rawTax>0)      fRows.push({l:'Tax / VAT',v:cur+' '+rawTax.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
-      if(rawDiscount>0) fRows.push({l:'Discount',v:'— '+cur+' '+rawDiscount.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
-      fRows.push({l:'TOTAL',v:cur+' '+rawTotal.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2}),dark:true});
-      if(cur!=='EUR'&&eurTotal>0) fRows.push({l:'Total (EUR)',v:'≈ €'+eurTotal.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
-      if(rawDeposit>0)  fRows.push({l:'Deposit Paid',v:cur+' '+rawDeposit.toLocaleString('en',{minimumFractionDigits:2}),dark:false});
-      if(rawOutstand>0) fRows.push({l:'Outstanding',v:cur+' '+rawOutstand.toLocaleString('en',{minimumFractionDigits:2}),dark:false,red:true});
-      fRows.forEach(function(fr){
-        invTableHtml += '<div style="padding:7px 12px;border-right:1px solid #e2e8f0;background:'+(fr.dark?'#1a2a72':'#f8fafc')+'">';
-        invTableHtml += '<div style="font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:'+(fr.dark?'rgba(255,255,255,.7)':'#64748b')+'">'+fr.l+'</div>';
-        invTableHtml += '<div style="font-family:monospace;font-weight:700;font-size:12px;color:'+(fr.dark?'#fff':fr.red?'#dc2626':'#1a2a72')+'">'+fr.v+'</div>';
-        invTableHtml += '</div>';
-      });
-      invTableHtml += '</div>';
-      // Notes
-      if(notes) {
-        invTableHtml += '<div style="padding:6px 12px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;font-style:italic;background:#fffbf0">';
-        invTableHtml += '📝 '+esc(notes);
-        invTableHtml += '</div>';
-      }
-      invTableHtml += '</div>'; // end card
-    }); // end forEach inv
-
-    // Grand total across all invoices (EUR)
-    if(invHasData && invs.length > 1) {
-      invTableHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#1a2a72;border-radius:6px;color:#fff;margin-top:4px">';
-      invTableHtml += '<span style="font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em">Grand Total (EUR)</span>';
-      invTableHtml += '<span style="font-family:monospace;font-weight:800;font-size:16px">€'+invGrandEUR.toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})+'</span>';
-      invTableHtml += '</div>';
-    }
-    invTableHtml += '</div>'; // end section wrapper
+  // Every extracted amount, itemised. Shared with the saved evaluation report
+  // so both carry identical figures.
+  var invTableHtml = buildInvoiceAnnexHTML(caseId || window._currentCaseId);
   }
 
   var evalText = c.eval || '';
@@ -15729,8 +15808,39 @@ function saveEvalAsDocument(caseId, evalText, decision) {
     html += '</div>';
   }
 
-  html += '<div class="eval-body" id="evaltext">'+evalBody+'</div>'
-    + '<div class="footer">'
+  html += '<div class="eval-body" id="evaltext">'+evalBody+'</div>';
+
+  // ── Annex: every extracted amount, itemised ──
+  // The verdict above rests on these figures, so the report carries them. A
+  // report that states an approved amount with no itemised backing cannot be
+  // checked months later, or sent to an insurer who asks what the number is
+  // made of. Same builder as the PDF export, so the two always agree.
+  var _annex = (typeof buildInvoiceAnnexHTML === 'function') ? buildInvoiceAnnexHTML(caseId) : '';
+  if(_annex) {
+    html += '<div style="page-break-before:always;margin-top:22px">'
+          + '<div style="font-size:14px;font-weight:700;color:#1a2a72;margin-bottom:4px">Annex A — Extracted amounts</div>'
+          + '<div style="font-size:10.5px;color:#64748b;margin-bottom:12px;line-height:1.5">'
+          + 'Every figure read from the documents submitted with this claim, itemised by invoice. '
+          + 'These are the amounts the evaluation above was based on. Read automatically from the '
+          + 'documents and not re-keyed by hand; verify any figure against the original document '
+          + 'before relying on it in correspondence.</div>'
+          + (function(){
+              // Embed the figures as a spreadsheet the reader can save straight
+              // out of the report, with no app and no network needed.
+              var csv = (typeof buildInvoiceCSV === 'function') ? buildInvoiceCSV(caseId) : '';
+              if(!csv) return '';
+              var b64 = btoa(unescape(encodeURIComponent('\ufeff' + csv)));
+              var csvName = 'Extracted_amounts_' + (c.caseNum || caseId) + '_' + today.toISOString().slice(0,10) + '.csv';
+              return '<a download="' + E(csvName) + '" href="data:text/csv;charset=utf-8;base64,' + b64 + '" '
+                   + 'style="display:inline-block;margin-bottom:12px;padding:7px 14px;background:#1a2a72;color:#fff;'
+                   + 'border-radius:6px;font-size:11px;font-weight:700;text-decoration:none">'
+                   + '\u2b07 Download these amounts (CSV / Excel)</a>';
+            })()
+          + _annex
+          + '</div>';
+  }
+
+  html += '<div class="footer">'
     + '<span>HealthWatch Assistance TPA — '+E(c.caseNum||'')+'</span>'
     + '<span>Generated by CaseEval AI — '+dateStr+'</span>'
     + '</div></div>'
