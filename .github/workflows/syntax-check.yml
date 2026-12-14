@@ -89,3 +89,9 @@ jobs:
       # not contain.
       - name: Client emails carry the wording behind the decision
         run: npm run test:comms
+
+      # The evaluation is markdown; the PDF and the saved report are what a
+      # client or an insurer reads. A table that renders as "|---|---|" is not
+      # a document anyone can rely on.
+      - name: Evaluation tables render as tables
+        run: npm run test:render
