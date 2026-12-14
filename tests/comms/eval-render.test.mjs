@@ -125,6 +125,46 @@ const plain = await page.evaluate(() => {
 check('a stray pipe in a sentence does not create a table',
   plain.tables === 0 && /pipe in it/.test(plain.text), JSON.stringify(plain));
 
+// Markdown tables come both with and without the outer pipes; a model emits
+// either. The style without them used to be left as text, so "---|---"
+// reached the document - the very thing this renderer exists to prevent.
+const shapes = await page.evaluate(() => {
+  const t = md => {
+    const d = document.createElement('div');
+    d.innerHTML = evalBodyHTML(md, '#1a2a72');
+    return { tables: d.querySelectorAll('table').length,
+             rows: d.querySelectorAll('tbody tr').length,
+             aligns: [...d.querySelectorAll('tbody td')].map(e => (e.getAttribute('style').match(/text-align:(\w+)/) || [])[1]),
+             pipes: /---\|/.test(d.textContent), text: d.textContent };
+  };
+  return {
+    noOuter:   t('A | B\n---|---\n1 | 2'),
+    aligned:   t('Item | Cost\n:--- | ---:\nShoes | EUR 69.00'),
+    afterward: t('| A | B |\n|---|---|\n| 1 | 2 |\nA sentence with one | pipe.'),
+    hrule:     t('before\n\n---\n\nafter'),
+    prose:     t('Use a | pipe | here and there.'),
+    noBody:    t('| A | B |\n|---|---|'),
+    ragged:    t('| A | B | C |\n|---|---|---|\n| 1 | 2 |'),
+  };
+});
+check('a table written without the outer pipes is still rendered as a table',
+  shapes.noOuter.tables === 1 && shapes.noOuter.rows === 1 && shapes.noOuter.pipes === false,
+  JSON.stringify(shapes.noOuter));
+check('its alignment markers are honoured',
+  shapes.aligned.aligns[0] === 'left' && shapes.aligned.aligns[1] === 'right',
+  JSON.stringify(shapes.aligned.aligns));
+check('a sentence after a table is not swallowed into it',
+  shapes.afterward.rows === 1 && /A sentence with one \| pipe\./.test(shapes.afterward.text),
+  JSON.stringify(shapes.afterward));
+check('a horizontal rule is not mistaken for a table',
+  shapes.hrule.tables === 0 && /before/.test(shapes.hrule.text), JSON.stringify(shapes.hrule));
+check('pipes in ordinary prose do not make a table',
+  shapes.prose.tables === 0 && /pipe \| here/.test(shapes.prose.text), JSON.stringify(shapes.prose));
+check('a header with no rows under it does not throw',
+  shapes.noBody.tables === 1 && shapes.noBody.rows === 0, JSON.stringify(shapes.noBody));
+check('a row with fewer cells than the header does not throw',
+  shapes.ragged.tables === 1 && shapes.ragged.rows === 1, JSON.stringify(shapes.ragged));
+
 // Both documents must use it, so they cannot drift apart.
 const both = await page.evaluate(() => {
   const caseId = 'rend';

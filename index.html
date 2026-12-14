@@ -5605,13 +5605,23 @@ function _evalEsc(v) {
 function _evalInline(v) {
   return _evalEsc(v).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 }
-function _evalIsTableRow(line) {
-  var t = String(line || '').trim();
-  return t.indexOf('|') !== -1 && (t.match(/\|/g) || []).length >= 2;
+// Markdown tables come both with and without the outer pipes. Without this,
+// a table written "A | B" over "---|---" was left as text and reached the
+// document as "---|---", which is the very thing being fixed.
+function _evalPipeCount(line) {
+  return (String(line || '').match(/\|/g) || []).length;
 }
+function _evalIsTableRow(line, minPipes) {
+  return _evalPipeCount(line) >= (minPipes || 1);
+}
+// The divider is what actually identifies a table, so it is matched strictly:
+// every cell between the pipes must be dashes, with optional alignment colons.
 function _evalIsTableDivider(line) {
   var t = String(line || '').trim();
-  return /^\|?[\s:|-]*-[\s:|-]*\|[\s:|-]*$/.test(t) && t.indexOf('-') !== -1;
+  if(t.indexOf('|') === -1 || t.indexOf('-') === -1) return false;
+  var parts = t.replace(/^\|/, '').replace(/\|$/, '').split('|');
+  if(parts.length < 2) return false;
+  return parts.every(function(c){ return /^\s*:?-+:?\s*$/.test(c); });
 }
 function _evalSplitRow(line) {
   var t = String(line || '').trim().replace(/^\|/, '').replace(/\|$/, '');
@@ -5676,6 +5686,10 @@ function evalBodyHTML(evalText, verdictColor, verdictBg) {
 
     // A table: a row of cells, then a separator row, then its body.
     if(_evalIsTableRow(line) && i + 1 < lines.length && _evalIsTableDivider(lines[i + 1])) {
+      // Body rows are held to the header's own shape: a header with outer
+      // pipes means its rows have them too, so an ordinary sentence
+      // containing a single pipe is not swallowed into the table.
+      var minPipes = Math.max(1, Math.min(_evalPipeCount(line), 2));
       var head = _evalSplitRow(line);
       var aligns = _evalSplitRow(lines[i + 1]).map(function(c) {
         var l = c.charAt(0) === ':', r = c.charAt(c.length - 1) === ':';
@@ -5683,7 +5697,7 @@ function evalBodyHTML(evalText, verdictColor, verdictBg) {
       });
       var body = [];
       i += 2;
-      while(i < lines.length && _evalIsTableRow(lines[i])) {
+      while(i < lines.length && _evalIsTableRow(lines[i], minPipes)) {
         if(!_evalIsTableDivider(lines[i])) body.push(_evalSplitRow(lines[i]));
         i++;
       }
@@ -13785,8 +13799,8 @@ function renderTWPanel(c) {
   }
 
   // Rate card editor (hidden until opened)
-  h += '<div id="tw_rates_box" style="display:none;margin-bottom:12px">' + _twRatesEditorHTML() + '</div>';
-  h += '<div id="tw_delay_box" style="display:none;margin-bottom:12px">' + _twDelayBoxHTML(c) + '</div>';
+  h += '<div id="tw_rates_box" style="display:' + (_twOpenBox.rates ? 'block' : 'none') + ';margin-bottom:12px">' + _twRatesEditorHTML() + '</div>';
+  h += '<div id="tw_delay_box" style="display:' + (_twOpenBox.delay ? 'block' : 'none') + ';margin-bottom:12px">' + _twDelayBoxHTML(c) + '</div>';
 
   if(!items.length) {
     h += '<div style="padding:14px;background:var(--bg3);border:1px dashed var(--bor2);border-radius:6px;font-size:12px;color:var(--tx2);line-height:1.6">';
@@ -13872,10 +13886,7 @@ function renderTWPanel(c) {
 // ── Delayed-baggage benefit settings ────────────────────────────
 // Policy terms with real numbers, so the app applies them instead of only
 // asking the evaluation to. Left blank, nothing is capped or flagged.
-function twToggleDelay() {
-  var b = document.getElementById('tw_delay_box');
-  if(b) b.style.display = (b.style.display === 'none' ? 'block' : 'none');
-}
+function twToggleDelay() { _twToggleBox('delay', 'tw_delay_box'); }
 function twUpdateDelay(caseId, field, value) {
   if(typeof updC === 'function') updC(caseId, (function(o){ o[field] = value; return o; })({}));
   else { var c = getC(caseId); if(c) c[field] = value; }
@@ -14030,10 +14041,16 @@ function _twDelayBoxHTML(c) {
 // ── Rate card editor ────────────────────────────────────────────
 // The workbook's Instructions sheet says the percentages are editable and that
 // the items follow them automatically, so they are editable here too.
-function twToggleRates() {
-  var b = document.getElementById('tw_rates_box');
-  if(b) b.style.display = (b.style.display === 'none' ? 'block' : 'none');
+// Which of the panel's boxes are open. Editing any field re-renders the whole
+// panel, so without remembering this the box being typed into closes itself
+// after every keystroke that saves.
+var _twOpenBox = { rates: false, delay: false };
+function _twToggleBox(key, elId) {
+  _twOpenBox[key] = !_twOpenBox[key];
+  var b = document.getElementById(elId);
+  if(b) b.style.display = _twOpenBox[key] ? 'block' : 'none';
 }
+function twToggleRates() { _twToggleBox('rates', 'tw_rates_box'); }
 function _twRatesEditorHTML() {
   var rates = getTWRates();
   var h = '<div style="border:1px solid var(--bor2);border-radius:6px;padding:11px 12px;background:var(--bg3)">';
