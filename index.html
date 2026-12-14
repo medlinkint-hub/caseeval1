@@ -2069,17 +2069,53 @@ MANDATORY FINANCIAL CALCULATION:
 └─────────────────────────────────────────────┘
 
 9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
-Include this section whenever a WEAR & TEAR / DEPRECIATION block appears in the case data; otherwise write "Not applicable - no personal-effects items listed" and move on.
-- Where the case data gives the delayed-baggage benefit limit, any daily cap and the cover window, those limits have ALREADY been applied to the necessities and the arithmetic is shown: quote it and do not recompute it. Where the data says a limit or the window was not entered, find it in the policy schedule or the carrier's report, apply it yourself, and say that you did.
-- Separate the bases before anything else, and never mix them in one subtotal. (a) Items marked IMMEDIATE NECESSITY, SETTLED AT COST were bought after the date of loss and are paid at purchase price with NO deduction — say so, and state the delayed-baggage sub-limit, the excess and whether the waiting period was met. (b) Items marked NECESSITY NOT ESTABLISHED were bought after the loss but are not shown to be immediate necessities: rule on each one, paying it at cost within the sub-limit if it is, or excluding it with a reason if it is not, and never depreciating it. (c) Items the claimant owned and lost are paid at their depreciated value.
-- State whether necessities have already been paid on this claim, and if the baggage is now permanently lost, apply the offset rule and deduct them from the lost-baggage settlement so the same loss is not paid twice.
-- Reproduce the per-item table exactly as computed, and for EVERY item give BOTH amounts side by side: the FULL PURCHASE PRICE before any deduction, the WEAR AND TEAR AMOUNT deducted in euros, and the PAYABLE figure after it - never only the end figure. Columns: item, purchase date, age in months, category, age band, wear and tear percentage, full price, wear and tear deducted, payable. Do not recompute a band or a percentage.
-- State the three totals the same way: the total full price of all listed items, the total wear and tear deducted, and the total payable after it. Anyone reading the evaluation must be able to see what came off what without doing any arithmetic.
-- State the total initial cost, the value after wear and tear, and the wear and tear deduction. Call it the wear and tear deduction, never "deductible", so it is not confused with the policy excess.
-- Name the basis you are settling on: indemnity (depreciated) or new-for-old. Quote the policy wording that decides it. If the wording is not in the documents, settle on the depreciated figures and list the wording as PENDING INFORMATION.
-- List every item the block marks as not assessable, say what is missing (a category, a purchase date, or an age), and put it in PENDING INFORMATION. Do not value it at zero and do not value it at full cost.
-- Where an item's category is marked as suggested rather than confirmed, say so and state that the percentage depends on that category being right.
-- If the block reports a rate card anomaly for a category in use, state it plainly in this section.
+Include this section for ANY claim involving lost, stolen or damaged personal belongings, whether or not a WEAR & TEAR / DEPRECIATION block appears in the case data. With no such claim, write "Not applicable - no personal-effects items claimed" and move on.
+
+SOURCE OF THE FIGURES - say which, in one line, before the table:
+- Where a WEAR & TEAR / DEPRECIATION block appears in the case data, those figures were computed by the system: reproduce them EXACTLY and do not recompute a band, a percentage or an age.
+- Where no block appears, derive them yourself from the documents, and state that they were derived from the claimant's contents list and receipts rather than computed by the system, so a reader knows which they are reading.
+
+HEADER - open the section with these lines, each on its own line:
+  Settlement basis: indemnity (depreciated value at the date of loss) OR new-for-old - name which, and quote the policy words that decide it. If the wording is not in the documents, settle on the depreciated figures and list the wording under PENDING INFORMATION.
+  Depreciation table applied: the policy's own table where it has one (name its section), otherwise HWA's wear & tear rate card - say which, because the percentages differ.
+  Ages measured to: the date of loss, written out in full.
+  Exchange rate: the rate used for any non-EUR figure, and its source.
+
+THE TABLE - one row per item, in this column order, as a markdown table:
+  No. | Item | Evidence of purchase | Purchase date | Age at loss | Category | Age band | W&T % | Full price | W&T deducted | Payable before limits
+Rules for the table, each of which matters to someone reading it later:
+- EXACT ages. Write "11.4 months", never "~11 mo" and never a bare year. State months to one decimal where the dates allow it. An age that cannot be established is "not established", not a guess.
+- The AGE BAND must be written exactly as the applied table names it (for example "Over 6-12 months"), not reworded or abbreviated, so it can be found in that table.
+- EVIDENCE OF PURCHASE says what the date rests on: "receipt", "bank statement", "contents list only", "none". A date from the claimant's own list with no receipt behind it is weaker evidence and must be shown as such, because it changes what the figure is worth in a dispute.
+- Every money cell carries its currency. Where an item was bought in another currency, give the original AND the EUR figure.
+- NEVER leave a cell empty. Where something does not apply write "n/a" and give the reason in the notes.
+- Close the table with a TOTAL row across the three money columns: total full price, total deducted, total payable before limits. The columns must add up.
+- Sort the rows by value, highest first, so the figures that drive the settlement are read first.
+
+LEGEND - immediately under the table, one short line per column in plain words, so a claimant or an insurer who has never seen this table can read it without asking. Include: that "Full price" is what the item cost when bought, that "W&T deducted" is the age-related reduction, and that "Payable before limits" is still subject to the limits applied below.
+
+SETTLEMENT SUMMARY - a short vertical block, one figure per line, each line showing what is taken off:
+  Total full price of the items claimed
+  Less wear and tear
+  = Payable before limits
+  Less any single-article limit (name the item and the limit)
+  Less any pair-or-set restriction
+  Less the benefit sub-limit (name it)
+  Less the policy excess
+  = NET PAYABLE
+Show every line even where the figure is nil, so a reader can see the limit was considered and not forgotten. Call the age-related reduction the WEAR AND TEAR deduction, never "deductible", which in this app means the policy excess.
+
+ITEMS NOT SETTLED - a second markdown table, never mixed into the first:
+  No. | Item | Amount claimed | Why it is not settled | What is needed to resolve it
+List here every item that is excluded, pending, or not assessable (no category, no purchase date, no established age, a description that does not match the receipt). "What is needed" must be a specific, actionable request - name the document or the fact, not "further information". Do not value these at zero and do not value them at full cost.
+
+NOTES AND ASSUMPTIONS - a short list, only where each applies:
+- Any assumption made, and what the figure would become if the assumption is wrong.
+- Any item whose category was suggested rather than confirmed, and that its percentage depends on the category being right.
+- Any rate card anomaly reported for a category in use.
+- Where immediate necessities have also been paid on this claim: state the amount and apply the offset rule, so the same loss is not paid twice.
+- Where the three bases are in play, keep them in separate subtotals and never merge them: (a) items the claimant owned and lost, paid at depreciated value; (b) IMMEDIATE NECESSITY, SETTLED AT COST, paid at purchase price with NO deduction, subject to the delayed-baggage sub-limit, the excess and the waiting period; (c) NECESSITY NOT ESTABLISHED, which is neither depreciated nor paid until ruled on.
+- Where the case data gives the delayed-baggage benefit limit, any daily cap or the cover window, those limits have ALREADY been applied and the arithmetic is shown: quote it and do not recompute it. Where the data says a limit or the window was not entered, find it in the policy schedule or the carrier's report, apply it yourself, and say that you did.
 
 10. MEDICATION COVERAGE
 - Each medication: acute or chronic maintenance? COVERED / EXCLUDED / PARTIAL. Flag experimental, off-label, OTC.
@@ -5553,6 +5589,147 @@ function buildInvoiceAnnexHTML(caseId, skipTW) {
   return invTableHtml + _twAnnex;
 }       // end buildInvoiceAnnexHTML
 
+// ── Rendering an evaluation for a document a client or insurer reads ──
+//
+// The evaluation comes back as markdown. Rendered line by line, a markdown
+// table arrives in the PDF as rows of "|---|---|---|", which is what the
+// depreciation table looked like on a real claim. This renders the tables as
+// tables, and is shared by the PDF and the saved report so the two cannot
+// drift apart.
+//
+// Everything is escaped first: the text is model output and may contain
+// characters that would otherwise be read as HTML.
+function _evalEsc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function _evalInline(v) {
+  return _evalEsc(v).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+}
+// Markdown tables come both with and without the outer pipes. Without this,
+// a table written "A | B" over "---|---" was left as text and reached the
+// document as "---|---", which is the very thing being fixed.
+function _evalPipeCount(line) {
+  return (String(line || '').match(/\|/g) || []).length;
+}
+function _evalIsTableRow(line, minPipes) {
+  return _evalPipeCount(line) >= (minPipes || 1);
+}
+// The divider is what actually identifies a table, so it is matched strictly:
+// every cell between the pipes must be dashes, with optional alignment colons.
+function _evalIsTableDivider(line) {
+  var t = String(line || '').trim();
+  if(t.indexOf('|') === -1 || t.indexOf('-') === -1) return false;
+  var parts = t.replace(/^\|/, '').replace(/\|$/, '').split('|');
+  if(parts.length < 2) return false;
+  return parts.every(function(c){ return /^\s*:?-+:?\s*$/.test(c); });
+}
+function _evalSplitRow(line) {
+  var t = String(line || '').trim().replace(/^\|/, '').replace(/\|$/, '');
+  return t.split('|').map(function(c){ return c.trim(); });
+}
+// A markdown table becomes a real table, with the alignments the separator
+// row asks for, figures right-aligned, and any total row set apart.
+function _evalTableHTML(headCells, aligns, bodyRows) {
+  var cellAlign = function(i, text) {
+    if(aligns[i]) return aligns[i];
+    var t = String(text).trim();
+    // Money, percentages and ages read best right-aligned, so a column of
+    // them lines up on its digits.
+    if(/^[\u2212+-]?\s*(?:EUR|USD|GBP|CHF|€|\$|£)?\s*[\d.,]+\s*%?$/i.test(t)) return 'right';
+    if(/^[\d.,]+\s*(?:months?|mo|years?|yrs?|days?)$/i.test(t)) return 'right';
+    return 'left';
+  };
+  var h = '<table style="width:100%;border-collapse:collapse;margin:10px 0;font-size:11px;page-break-inside:auto">';
+  if(headCells.length) {
+    h += '<thead><tr>';
+    headCells.forEach(function(c, i) {
+      h += '<th style="text-align:' + (aligns[i] || 'left') + ';padding:6px 8px;background:#eef2f7;border:1px solid #cbd5e1;'
+         + 'font-weight:700;color:#1a2a72;white-space:nowrap">' + _evalInline(c) + '</th>';
+    });
+    h += '</tr></thead>';
+  }
+  h += '<tbody>';
+  bodyRows.forEach(function(cells) {
+    // The label can sit in the second column when the first is a row number,
+    // so the first two cells are checked rather than only the first.
+    var label = cells.slice(0, 2).join(' ');
+    var isTotal = /\b(total|subtotal|net payable|payable after|grand total)\b/i.test(label);
+    var isNil = /\b(excluded|pending|not payable|nil)\b/i.test(cells.join(' '));
+    h += '<tr style="' + (isTotal ? 'background:#f8fafc;font-weight:700;' : '') + '">';
+    cells.forEach(function(c, i) {
+      var al = cellAlign(i, c);
+      var txt = String(c).trim();
+      // A figure or a short age must not be broken across two lines
+      // ("EUR 69.00" split over "EUR" and "69.00" reads badly in a PDF).
+      var keepTogether = al === 'right' && txt.length <= 18;
+      h += '<td style="padding:5px 8px;border:1px solid #e2e8f0;vertical-align:top;text-align:' + al + ';'
+         + (keepTogether ? 'white-space:nowrap;' : '')
+         + (isTotal ? 'border-top:2px solid #1a2a72;' : '')
+         + (isNil && i === cells.length - 1 ? 'color:#b45309;' : '')
+         // An empty cell on a totals row stays empty; elsewhere a dash shows
+         // the cell was considered rather than missed.
+         + '">' + (txt === '' ? (isTotal ? '' : '<span style="color:#94a3b8">—</span>') : _evalInline(c)) + '</td>';
+    });
+    h += '</tr>';
+  });
+  h += '</tbody></table>';
+  return h;
+}
+function evalBodyHTML(evalText, verdictColor, verdictBg) {
+  var lines = String(evalText || '').split('\n');
+  var out = [], i = 0;
+  verdictColor = verdictColor || '#1a2a72';
+  verdictBg = verdictBg || (verdictColor + '15');
+
+  while(i < lines.length) {
+    var line = lines[i], lt = line.trim();
+
+    // A table: a row of cells, then a separator row, then its body.
+    if(_evalIsTableRow(line) && i + 1 < lines.length && _evalIsTableDivider(lines[i + 1])) {
+      // Body rows are held to the header's own shape: a header with outer
+      // pipes means its rows have them too, so an ordinary sentence
+      // containing a single pipe is not swallowed into the table.
+      var minPipes = Math.max(1, Math.min(_evalPipeCount(line), 2));
+      var head = _evalSplitRow(line);
+      var aligns = _evalSplitRow(lines[i + 1]).map(function(c) {
+        var l = c.charAt(0) === ':', r = c.charAt(c.length - 1) === ':';
+        return (l && r) ? 'center' : r ? 'right' : l ? 'left' : '';
+      });
+      var body = [];
+      i += 2;
+      while(i < lines.length && _evalIsTableRow(lines[i], minPipes)) {
+        if(!_evalIsTableDivider(lines[i])) body.push(_evalSplitRow(lines[i]));
+        i++;
+      }
+      out.push(_evalTableHTML(head, aligns, body));
+      continue;
+    }
+
+    if(!lt) { out.push('<div style="height:6px"></div>'); i++; continue; }
+
+    if(/^#{1,6}\s+/.test(lt)) {
+      out.push('<div style="font-weight:700;color:#1a2a72;margin-top:16px;margin-bottom:5px;font-size:13px;border-bottom:1px solid #e5e7eb;padding-bottom:4px">'
+        + _evalInline(lt.replace(/^#{1,6}\s+/, '')) + '</div>');
+    } else if(/^DECISION\s*:/i.test(lt)) {
+      out.push('<div style="font-weight:800;font-size:15px;color:' + verdictColor + ';margin:14px 0;padding:10px 14px;background:'
+        + verdictBg + ';border-left:4px solid ' + verdictColor + ';border-radius:6px">' + _evalInline(lt) + '</div>');
+    } else if(/^\d+[a-z]?\.\s+[A-Z]/.test(lt) || (/^[A-Z][A-Z\s\/&:()\u2013-]{3,}$/.test(lt) && lt.length < 70)) {
+      out.push('<div style="font-weight:700;color:#1a2a72;margin-top:16px;margin-bottom:5px;font-size:13px;border-bottom:1px solid #e5e7eb;padding-bottom:4px">'
+        + _evalInline(lt) + '</div>');
+    } else if(/^(APPROVED AMOUNT|POLICY CLAUSE|REASON|NEXT STEPS|PENDING ITEMS|CONFIDENCE)/i.test(lt)) {
+      out.push('<div style="padding:3px 0;font-weight:600;color:#374151">' + _evalInline(lt) + '</div>');
+    } else if(/^[-\u2022*]\s/.test(lt) || /^\[.\]/.test(lt)) {
+      out.push('<div style="padding:2px 0 2px 18px">' + _evalInline(lt) + '</div>');
+    } else if(/^[\u2502\u250c\u2514\u251c]/.test(lt)) {
+      out.push('<div style="font-family:monospace;font-size:11px;padding:1px 8px;background:#f8fafc;white-space:pre">' + _evalInline(line) + '</div>');
+    } else {
+      out.push('<div style="padding:2px 0">' + _evalInline(lt) + '</div>');
+    }
+    i++;
+  }
+  return out.join('');
+}
+
 function exportEvalPDF(caseId) {
   var c = getC(caseId || window._currentCaseId);
   if(!c || !c.eval) { toast('No evaluation to export'); return; }
@@ -5613,23 +5790,10 @@ function exportEvalPDF(caseId) {
   // so both carry identical figures.
   var invTableHtml = buildInvoiceAnnexHTML(caseId || window._currentCaseId);
 
-  var evalText = c.eval || '';
-  // Convert markdown-style bold to HTML
-  evalText = evalText.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  // Convert newlines to breaks, handle section headers
-  evalText = evalText.split('\n').map(function(line) {
-    if(/^\d+\.\s+[A-Z]/.test(line.trim())) {
-      return '<div style="font-weight:700;color:#1a2a72;margin-top:14px;margin-bottom:4px;font-size:13px;border-bottom:1px solid #e5e7eb;padding-bottom:4px">' + line + '</div>';
-    }
-    if(/^DECISION\s*:/i.test(line.trim())) {
-      return '<div style="font-weight:800;font-size:14px;color:'+verdictColor+';margin-top:14px;padding:10px 14px;background:'+verdictColor+'15;border-left:4px solid '+verdictColor+';border-radius:6px">' + line + '</div>';
-    }
-    if(line.trim().startsWith('•') || line.trim().startsWith('-')) {
-      return '<div style="padding:2px 0 2px 16px">' + line + '</div>';
-    }
-    if(!line.trim()) return '<div style="height:6px"></div>';
-    return '<div style="padding:2px 0">' + line + '</div>';
-  }).join('');
+  // Shared with the saved report, so the two always render alike. It also
+  // escapes the text, which this path did not: the evaluation is model output
+  // and a stray angle bracket used to be inserted into the document as HTML.
+  var evalText = evalBodyHTML(c.eval || '', verdictColor, verdictColor + '15');
   
   var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">'
     + '<title>Evaluation — ' + esc(c.caseNum) + '</title>'
@@ -13635,8 +13799,8 @@ function renderTWPanel(c) {
   }
 
   // Rate card editor (hidden until opened)
-  h += '<div id="tw_rates_box" style="display:none;margin-bottom:12px">' + _twRatesEditorHTML() + '</div>';
-  h += '<div id="tw_delay_box" style="display:none;margin-bottom:12px">' + _twDelayBoxHTML(c) + '</div>';
+  h += '<div id="tw_rates_box" style="display:' + (_twOpenBox.rates ? 'block' : 'none') + ';margin-bottom:12px">' + _twRatesEditorHTML() + '</div>';
+  h += '<div id="tw_delay_box" style="display:' + (_twOpenBox.delay ? 'block' : 'none') + ';margin-bottom:12px">' + _twDelayBoxHTML(c) + '</div>';
 
   if(!items.length) {
     h += '<div style="padding:14px;background:var(--bg3);border:1px dashed var(--bor2);border-radius:6px;font-size:12px;color:var(--tx2);line-height:1.6">';
@@ -13722,10 +13886,7 @@ function renderTWPanel(c) {
 // ── Delayed-baggage benefit settings ────────────────────────────
 // Policy terms with real numbers, so the app applies them instead of only
 // asking the evaluation to. Left blank, nothing is capped or flagged.
-function twToggleDelay() {
-  var b = document.getElementById('tw_delay_box');
-  if(b) b.style.display = (b.style.display === 'none' ? 'block' : 'none');
-}
+function twToggleDelay() { _twToggleBox('delay', 'tw_delay_box'); }
 function twUpdateDelay(caseId, field, value) {
   if(typeof updC === 'function') updC(caseId, (function(o){ o[field] = value; return o; })({}));
   else { var c = getC(caseId); if(c) c[field] = value; }
@@ -13880,10 +14041,16 @@ function _twDelayBoxHTML(c) {
 // ── Rate card editor ────────────────────────────────────────────
 // The workbook's Instructions sheet says the percentages are editable and that
 // the items follow them automatically, so they are editable here too.
-function twToggleRates() {
-  var b = document.getElementById('tw_rates_box');
-  if(b) b.style.display = (b.style.display === 'none' ? 'block' : 'none');
+// Which of the panel's boxes are open. Editing any field re-renders the whole
+// panel, so without remembering this the box being typed into closes itself
+// after every keystroke that saves.
+var _twOpenBox = { rates: false, delay: false };
+function _twToggleBox(key, elId) {
+  _twOpenBox[key] = !_twOpenBox[key];
+  var b = document.getElementById(elId);
+  if(b) b.style.display = _twOpenBox[key] ? 'block' : 'none';
 }
+function twToggleRates() { _twToggleBox('rates', 'tw_rates_box'); }
 function _twRatesEditorHTML() {
   var rates = getTWRates();
   var h = '<div style="border:1px solid var(--bor2);border-radius:6px;padding:11px 12px;background:var(--bg3)">';
@@ -17231,21 +17398,7 @@ function saveEvalAsDocument(caseId, evalText, decision) {
   var nextMatch = evalText.match(/NEXT STEPS\s*:\s*([^\n]{0,200})/i);
 
   // Build formatted eval body
-  var evalBody = evalText
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .split('\n').map(function(line) {
-      var lt = line.trim();
-      if(!lt) return '<div style="height:5px"></div>';
-      if(/^\d+\.\s+[A-Z]/.test(lt) || /^[A-Z][A-Z\s\/&:()-]{3,}$/.test(lt) && lt.length < 60) {
-        return '<div style="font-weight:700;color:#1a2a72;margin-top:14px;margin-bottom:4px;font-size:13px;border-bottom:1px solid #e5e7eb;padding-bottom:4px">'+lt+'</div>';
-      }
-      if(/^DECISION\s*:/i.test(lt)) return '<div style="font-weight:800;font-size:15px;color:'+verdictColor+';margin:14px 0;padding:10px 14px;background:'+verdictBg+';border-left:4px solid '+verdictColor+';border-radius:6px">'+lt+'</div>';
-      if(/^APPROVED AMOUNT|^POLICY CLAUSE|^REASON|^NEXT STEPS|^PENDING ITEMS|^CONFIDENCE/i.test(lt)) return '<div style="padding:3px 0;font-weight:600;color:#374151">'+lt+'</div>';
-      if(/^[-•*]/.test(lt) || /^\[.\]/.test(lt)) return '<div style="padding:2px 0 2px 16px">'+lt+'</div>';
-      if(/[€$£]/.test(lt) && /\d/.test(lt)) return '<div style="padding:3px 8px;margin:2px 0;background:#f1f5f9;border-left:3px solid #1a2a72;border-radius:0 4px 4px 0">'+lt+'</div>';
-      if(/^[│┌└├]/.test(lt)) return '<div style="font-family:monospace;font-size:11px;padding:1px 8px;background:#f8fafc">'+lt+'</div>';
-      return '<div style="padding:2px 0">'+lt+'</div>';
-    }).join('');
+  var evalBody = evalBodyHTML(evalText, verdictColor, verdictBg);
 
   // Build complete HTML document
   // Everything below comes from case data, documents or the AI — escape it

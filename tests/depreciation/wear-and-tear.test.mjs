@@ -786,6 +786,40 @@ const hand = await page.evaluate(() => {
 check('limits typed by hand are flagged as unmatched to the wording',
   /entered by hand and have not been matched/.test(hand), 'missing note');
 
+// ── 11f. The panel's boxes survive an edit ─────────────────────
+// Every edit re-renders the whole panel. Without remembering which boxes are
+// open, the box being typed into closes itself after each field, so filling
+// in five policy figures means reopening it five times.
+const boxes = await page.evaluate(() => {
+  const id = 'tw-box';
+  CASES = [{ id, caseNum: 'MAP-1812', patient: 'P', dol: '2026-06-15',
+    twItems: [{ name: 'A', cost: 100, ageMonths: 7, category: 'Clothing and Personal Effects', basis: 'owned' }] }];
+  window._currentCaseId = id; FILES = []; _filesForCaseId = id;
+  openCase(id);
+  twRefresh(id);                                  // ensure the panel is rendered
+  const disp = el => (document.getElementById(el) || {}).style.display;
+  const out = { closed: disp('tw_delay_box') };
+  twToggleDelay();                     out.opened = disp('tw_delay_box');
+  twUpdateDelay(id, 'dbLimit', '300'); out.afterEdit = disp('tw_delay_box');
+  twAddItem(id);                       out.afterAddItem = disp('tw_delay_box');
+  twToggleDelay();                     out.reclosed = disp('tw_delay_box');
+  twUpdateDelay(id, 'dbPerDay', '100'); out.staysClosed = disp('tw_delay_box');
+  twToggleRates();                     out.ratesOpen = disp('tw_rates_box');
+  twSaveRatesFromUI();                 out.ratesAfterSave = disp('tw_rates_box');
+  out.saved = { limit: getC(id).dbLimit, perDay: getC(id).dbPerDay };
+  return out;
+});
+check('the delay box starts closed', boxes.closed === 'none', String(boxes.closed));
+check('the delay box stays open while its fields are edited',
+  boxes.opened === 'block' && boxes.afterEdit === 'block' && boxes.afterAddItem === 'block',
+  JSON.stringify(boxes));
+check('a closed box stays closed when something else changes',
+  boxes.reclosed === 'none' && boxes.staysClosed === 'none', JSON.stringify(boxes));
+check('the rate card stays open after saving it',
+  boxes.ratesOpen === 'block' && boxes.ratesAfterSave === 'block', JSON.stringify(boxes));
+check('the figures typed into the delay box are saved',
+  boxes.saved.limit === '300' && boxes.saved.perDay === '100', JSON.stringify(boxes.saved));
+
 // ── 12. The two annexes stay separate in the saved report ───────
 // Annex B is computed from the rate card, not read off a document, so it must
 // not sit under Annex A's heading or its "every figure read from the
