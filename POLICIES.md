@@ -2,7 +2,30 @@
 
 CaseEval evaluates against the wording in the Policy Library. A wording is
 only right for a claim if the policy was **issued** inside that wording's date
-range. A different range is a different contract.
+range **and** the insured lives in the territory that wording is written for.
+A different range, or a different territory, is a different contract.
+
+## Which HWA accounts need a wording at all
+
+Not every HWA account is one where a claim is adjudicated against a policy. The
+Policy Library only needs the accounts where it is.
+
+| Account | HWA's role | Wording needed |
+|---|---|---|
+| Globelink / Globeinsure | **claims administrator** — HWA Claims is named in the wording | **yes** — 13 wordings, below |
+| DCare (AKD, Cyprus) | medical insurance claims | **yes** — below |
+| ADAC | HWA *supplies* vehicle assistance and medical transport; issues GOPs and cost estimates | no — HWA does not adjudicate ADAC member policies |
+| IASO | HWA is embedded in the hospital's international patient department | no — IASO is a provider, not an insurer |
+| MAWDY (MAPFRE) | account development | not yet a claims account |
+| Ethniki | clinical triage and a commercial proposal | not currently claims adjudication |
+
+Neither Ethniki nor MAWDY publishes a full wording openly; what is online is a
+brochure or an IPID summary, which is explicitly *not* the contract. If either
+becomes a claims account, the wording comes from the insurer direct and is
+loaded through **Import library file**.
+
+Lloyd's is a market, not an insurer: there is no single Lloyd's wording, and
+Lloyd's publishes no depreciation table (see `DEPRECIATION.md`).
 
 ## Globelink International — EU/EEA residents
 
@@ -43,6 +66,55 @@ globelink.eu for the live document.
 It is **not** the same document as the insurer's own `V1 29_11_2023`: it is
 about 16,000 characters shorter and is missing **Section S1 End Supplier
 Failure Insurance** entirely. Download wordings from the insurer's own site.
+
+## Globelink International — UK residents (living in the UK only)
+
+Published at <https://www.globelink.co.uk/policy-wording.html>. A **separate set
+of documents** from the EU one.
+
+| Policies **issued** | Wording | Insurer named in the document |
+|---|---|---|
+| 03 Dec 2026 onwards | `Globelink_Wording_UK_V1_01-12-2026.pdf` | HDI Global Specialty SE |
+| 01 Dec 2025 – 02 Dec 2026 | `Globelink_Wording_UK_V1_01-12-2025.pdf` | HDI Global Specialty SE |
+| 12 Mar 2025 – 30 Nov 2025 | `Globelink_Wording_UK_V5_07.03.2025.pdf` | HDI Global Specialty SE |
+| 29 Nov 2023 – 11 Mar 2025 | `Globelink_Wording_UK_V3_08_01_2024.pdf` | HDI Global Specialty SE |
+| 01 Oct 2023 – 28 Nov 2023 | `Globelink_policy_wording_UK_V7_01_10_2023.pdf` | Astrenska Insurance |
+| 01 Jun 2022 – 30 Sep 2023 | `UK_Travel_PW_1_06_22.pdf` | Astrenska Insurance |
+| before 01 Jun 2022 | not published — request from Globelink | — |
+
+### UK and EU are not interchangeable
+
+For the same issue date the UK and EU wordings are different documents with
+different version numbers and, before 29 Nov 2023, **different insurers**: the
+EU side came from Collinson Insurance Europe (Malta), the UK side from
+Astrenska Insurance. Both are Collinson group companies but they are separate
+legal entities under separate regulators. So residency has to be read off the
+certificate before a wording is chosen — citing the EU wording on a UK-resident
+policy names the wrong contract and the wrong insurer.
+
+Globelink also publishes separate **car hire excess** wordings for EU and UK
+residents. Those are not in the library; add them if a car hire excess claim
+comes in.
+
+## DCare International Medical Insurance (AKD Insurance, Larnaca)
+
+Published at <https://www.dcaremedical.eu/eng/Important-Documents.html>.
+
+Unlike Globelink, AKD publishes **no dated version index** — only the current
+wording (`7925.pdf`, "DCare Plan A4 2026", 25 pages) and the current benefits
+tables (`7927.pdf`, marked V.2026). So the wording version cannot be matched to
+an issue date from the website; confirm it against the Certificate of Insurance.
+
+The wording also does **not** name the risk carrier — it names AKD Insurance as
+the provider. Read the insurer off the Certificate of Insurance rather than
+assuming it.
+
+One further trap: the wording is **common to all six plans** (Prime, Prime Plus,
+Classic, Classic Plus, Core, Basic) and carries almost none of the monetary
+limits. Those live in the benefits tables, one column per plan. The library
+entry therefore holds the wording **and** the tables together, because an
+evaluation needs both. "No cover" in a plan's column is an exclusion for that
+plan, not a gap in the table.
 
 ## Importing them
 
