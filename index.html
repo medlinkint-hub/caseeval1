@@ -2525,6 +2525,36 @@ function buildInvoiceBreakdown(caseId) {
 // approval.
 //
 // Each of these means the report cannot be relied on as it stands.
+// A full travel policy wording runs to roughly 150,000 characters. The cap
+// that used to sit here was 100,000, applied silently: it dropped the last
+// third of a wording — where the General Definitions, the sports and
+// winter-sports appendices and part of the exclusions live, i.e. the clauses
+// that actually decide claims — and then the status line reported the TRIMMED
+// size, so nothing looked wrong. A policy the model only partly saw must be
+// visible as such, both to the model and to the reviewer.
+var POLICY_WORDING_CHAR_CAP = 250000;
+
+function capPolicyWording(wording, cap) {
+  cap = cap || POLICY_WORDING_CHAR_CAP;
+  var pw = String(wording || '').trim(), full = pw.length;
+  if(full <= cap) return { text: pw, full: full, note: '' };
+  var lost = full - cap;
+  return {
+    text: pw.substring(0, cap)
+      + '\n\n[POLICY WORDING TRUNCATED AT ' + cap.toLocaleString() + ' CHARACTERS OF '
+      + full.toLocaleString() + '. The remaining ' + lost.toLocaleString() + ' characters — which in a '
+      + 'travel wording normally carry the General Definitions, the sports and winter-sports '
+      + 'appendices and part of the exclusions — were NOT supplied to you. If a clause or '
+      + 'definition you need is not above, do NOT conclude that it does not exist: state that it '
+      + 'fell outside the supplied extract and list it under PENDING INFORMATION.]',
+    full: full,
+    note: 'the policy wording was too long to send in full — the model was given the first '
+      + cap.toLocaleString() + ' of ' + full.toLocaleString() + ' characters, so the closing '
+      + 'sections (typically the General Definitions, the appendices and part of the exclusions) '
+      + 'were NOT in front of it'
+  };
+}
+
 function evalIncompleteReasons(text, decision, stopReason, maxTokensUsed) {
   var t = String(text || ''), dec = String(decision || '').toUpperCase(), out = [];
 
@@ -3075,7 +3105,17 @@ async function runEval(caseId) {
   // without actual wording, no policy logic can be applied.
   var policyAbsent = !policyWording && !inlinePolicyDetected && !_uploadedPolicyFile;
 
-  if(policyWording&&policyWording.trim()){var pw=policyWording.trim();if(pw.length>100000)pw=pw.substring(0,100000)+'\n[...]';
+  // A full travel policy wording runs to roughly 150,000 characters. The old
+  // 100,000-character cut silently dropped the last third of one - which is
+  // where the General Definitions, the sports and winter-sports appendices and
+  // part of the exclusions live, i.e. the clauses that decide claims - and then
+  // reported the TRIMMED size in the status line, so nothing looked wrong.
+  var POLICY_CHAR_CAP = POLICY_WORDING_CHAR_CAP;
+  var _policyTruncatedNote = '';
+  if(policyWording&&policyWording.trim()){
+    var _capped = capPolicyWording(policyWording, POLICY_CHAR_CAP);
+    var pw = _capped.text, _pwFull = _capped.full;
+    _policyTruncatedNote = _capped.note;
     // Detect if a full policy PDF is also attached as a case file — it may be more complete than the library version
     var _policyKeywordsRx = /policy|wording|insurance|terms|conditions|certificate|coverage|benefits/i;
     var _hasUploadedPolicyFile = !!_uploadedPolicyFile || FILES.some(function(f){ return f.data && (_policyKeywordsRx.test(f.name||'') || f.ext==='pdf'); });
@@ -3088,7 +3128,7 @@ async function runEval(caseId) {
     } else {
       _policyImportant = 'IMPORTANT: Quote specific clauses in your decision. Do not reference any other insurance product not mentioned in this policy.';
     }
-    sys='=== POLICY: '+policySource+' ==='+nl+pw+nl+'=== END POLICY ==='+nl+nl+_policyImportant+nl+nl+sys;setEvSt('run','📋 '+policySource+' policy loaded ('+Math.round(pw.length/1000)+'KB)'+(_hasUploadedPolicyFile?' + full PDF attached':'') +' — evaluating...');
+    sys='=== POLICY: '+policySource+' ==='+nl+pw+nl+'=== END POLICY ==='+nl+nl+_policyImportant+nl+nl+sys;setEvSt('run','📋 '+policySource+' policy loaded ('+Math.round(_pwFull/1000)+'KB'+(_policyTruncatedNote?' — ⚠ only first '+Math.round(POLICY_CHAR_CAP/1000)+'KB sent':'')+')'+(_hasUploadedPolicyFile?' + full PDF attached':'') +' — evaluating...');
     console.log('[runEval] Policy matched:', policySource, pw.length, 'chars', _uploadedPolicyFile ? '(from uploaded file — exclusive mode)' : (_hasUploadedPolicyFile ? '(+ uploaded policy file)' : ''));
   } else if(inlinePolicyDetected || (_uploadedPolicyFile && !policyWording)) {
     // Inline policy file present — Claude will read it from msgContent attachments
@@ -3963,7 +4003,7 @@ async function runEval(caseId) {
             + 'DECISION: '+savedDecision+'\n'
             + 'CITED POLICY CLAUSE: '+_citedClause+'\n'
             + 'STATED REASON: '+_citedReason+'\n\n'
-            + '=== POLICY WORDING ===\n'+policyWording.trim().substring(0,60000)+'\n=== END POLICY WORDING ===\n\n'
+            + '=== POLICY WORDING ===\n'+policyWording.trim().substring(0,POLICY_CHAR_CAP)+'\n=== END POLICY WORDING ===\n\n'
             + 'Reply in EXACTLY this format, nothing else:\n'
             + 'SUPPORTED: yes OR no\n'
             + 'ISSUE: [one sentence describing the problem, or "none" if supported]';
@@ -3994,6 +4034,13 @@ async function runEval(caseId) {
         var _incText = 'The evaluation is INCOMPLETE — ' + _incomplete.join('; ') + '. Re-run it before relying on this report.';
         _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _incText) : _incText;
         console.warn('[runEval] Evaluation held as incomplete:', _incomplete);
+      }
+      if(_policyTruncatedNote) {
+        // The decision rests on a policy the model only partly saw. That is a
+        // reviewer's call, not something to be discovered later from the figures.
+        var _truncText = 'The evaluation was made against an INCOMPLETE POLICY — ' + _policyTruncatedNote + '. Any finding that a clause is absent may simply mean it was past the cut.';
+        _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _truncText) : _truncText;
+        console.warn('[runEval] Evaluation held — policy wording truncated:', _policyTruncatedNote);
       }
     } catch(incErr) { console.warn('[runEval] Completeness check failed:', incErr.message); }
 
