@@ -101,3 +101,9 @@ jobs:
       # claimant before it is confirmed.
       - name: A held decision cannot be presented as final
         run: npm run test:held
+
+      # An evaluation the model cut short - skipping the limits and the
+      # arithmetic, then signing off with a placeholder where the money goes -
+      # must not pass as a finished one.
+      - name: A cut-short evaluation cannot pass as finished
+        run: npm run test:incomplete

@@ -2471,6 +2471,59 @@ function buildInvoiceBreakdown(caseId) {
   return lines.join('\n');
 }
 
+// Is an evaluation actually finished, or did it just end?
+//
+// The existing checks catch an empty reply and a missing DECISION line. They
+// do not catch the case in between: the model runs out of output budget,
+// skips the middle of the report and jumps to a decision anyway. That happened
+// on a real claim - the model spent its whole 64,000-token budget, omitted the
+// benefit limits and the mandatory financial calculation, and signed off
+// "APPROVED - AMOUNT: EUR [full claimed amount as per itemized bill]". A
+// bracketed placeholder where the figure should be, presented as a settled
+// approval.
+//
+// Each of these means the report cannot be relied on as it stands.
+function evalIncompleteReasons(text, decision, stopReason, maxTokensUsed) {
+  var t = String(text || ''), dec = String(decision || '').toUpperCase(), out = [];
+
+  if(stopReason === 'max_tokens') {
+    out.push('the model reached its output limit and stopped mid-report, so the evaluation is cut short');
+  }
+
+  // A placeholder where the money should be. The model writes these when it is
+  // running out of room: "EUR [full claimed amount as per itemized bill]".
+  var amtLine = (t.match(/^[^\S\n]*APPROVED AMOUNT\s*:\s*([^\n]*)$/im) || [])[1];
+  if(amtLine != null) {
+    var a = amtLine.trim();
+    if(/\[[^\]]*\]|\bTBC\b|\bTBD\b|to be (?:confirmed|determined|advised)|as per (?:the )?(?:itemi[sz]ed )?bill|full claimed amount/i.test(a)) {
+      out.push('the approved amount is a placeholder ("' + a.slice(0, 80) + '"), not a figure');
+    } else if(/^(APPROV|PARTIAL)/.test(dec) && !/\d/.test(a)) {
+      out.push('the decision is ' + dec + ' but no approved amount was stated');
+    }
+  } else if(/^(APPROV|PARTIAL)/.test(dec)) {
+    out.push('the decision is ' + dec + ' but the report carries no APPROVED AMOUNT line at all');
+  }
+
+  // The mandated report runs 1..13. A gap in the middle means whole sections -
+  // benefit limits, the financial calculation - were never written.
+  var seen = {};
+  (t.match(/^[^\S\n]*#{0,6}[^\S\n]*(\d{1,2})[a-z]?\.[^\S\n]+[A-Z]/gm) || []).forEach(function(h) {
+    var num = parseInt((h.match(/(\d{1,2})/) || [])[1], 10);
+    if(num >= 1 && num <= 13) seen[num] = true;
+  });
+  var present = Object.keys(seen).map(Number).sort(function(x, y){ return x - y; });
+  if(present.length >= 3) {
+    var missing = [];
+    for(var i = present[0]; i < present[present.length - 1]; i++) if(!seen[i]) missing.push(i);
+    // One stray gap is normal (a section legitimately not applicable and
+    // folded away); several consecutive is the report stopping short.
+    if(missing.length >= 3) {
+      out.push('sections ' + missing.join(', ') + ' of the mandated report are missing, including the ones that set out the limits and the arithmetic');
+    }
+  }
+  return out;
+}
+
 // Given a partial evaluation that ended without the mandatory final DECISION
 // line — whether because the model stopped writing early or because a network
 // error cut the stream off mid-generation — make one fast, cheap call asking
@@ -3881,6 +3934,18 @@ async function runEval(caseId) {
         console.warn('[runEval] Verification pass failed (non-blocking):', verifyErr.message);
       }
     }
+
+    // An evaluation that was cut short is held on exactly the same footing as
+    // one whose clause citation could not be confirmed: it must not leave the
+    // building as a settled decision.
+    try {
+      var _incomplete = evalIncompleteReasons(finalResult, savedDecision, _stopReasonNote, 0);
+      if(_incomplete.length) {
+        var _incText = 'The evaluation is INCOMPLETE — ' + _incomplete.join('; ') + '. Re-run it before relying on this report.';
+        _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _incText) : _incText;
+        console.warn('[runEval] Evaluation held as incomplete:', _incomplete);
+      }
+    } catch(incErr) { console.warn('[runEval] Completeness check failed:', incErr.message); }
 
     // Store eval history (keep last 5 evaluations)
     var currentCase = getC(caseId);
