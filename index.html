@@ -10480,7 +10480,7 @@ function pushPoliciesToFirebase(silent) {
       policies.forEach(function(pol){
         if(!pol.id) pol.id = 'pol_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
         var lean = Object.assign({}, pol, {
-          wording: (pol.wording||'').substring(0, 200000)
+          wording: (pol.wording||'').substring(0, POLICY_WORDING_CHAR_CAP)
         });
         pushPromises.push(FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(lean)
           .catch(function(e){ console.warn('[Firebase] Policy push failed:', e.message); throw e; }));
@@ -10504,7 +10504,7 @@ function pushPoliciesToFirebase(silent) {
     setFBStatus('err', e.message.substring(0,40));
     policies.forEach(function(pol){
       if(!pol.id) pol.id = 'pol_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
-      var lean = Object.assign({}, pol, { wording: (pol.wording||'').substring(0, 200000) });
+      var lean = Object.assign({}, pol, { wording: (pol.wording||'').substring(0, POLICY_WORDING_CHAR_CAP) });
       FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(lean, {merge:true})
         .catch(function(e2){ console.warn('[Firebase] Policy push failed:', e2.message); });
     });
@@ -10589,7 +10589,7 @@ function forceSyncNow() {
       }).then(function(){
         var writes = policies.map(function(pol){
           if(!pol.id) pol.id = 'pol_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
-          return FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(Object.assign({},pol,{wording:(pol.wording||'').substring(0,200000)}));
+          return FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(Object.assign({},pol,{wording:(pol.wording||'').substring(0,POLICY_WORDING_CHAR_CAP)}));
         });
         return Promise.all(writes);
       }).then(function(){
@@ -11943,6 +11943,42 @@ setTimeout(function(){
 // ══════════════════════════════════════════════
 
 // ── POLICY LIBRARY ──────────────────────────
+// Merge a policy-library file (an array of {name, wording}) into the library.
+// Kept separate from the file reading so the merge rules can be tested: an
+// import that silently dropped or duplicated a wording would be discovered
+// only when an evaluation cited the wrong contract.
+//
+// An entry whose name already exists REPLACES that policy and keeps its
+// existing id, so the Firebase copy is updated rather than duplicated - the
+// policy listener treats Firebase as authoritative, so a duplicate there comes
+// back to every browser.
+function mergeImportedPolicies(existing, incoming, who, nowISO) {
+  var out = { merged: null, added: [], replaced: [], skipped: [], oversize: [] };
+  if(!Array.isArray(incoming)) {
+    out.error = 'the file is not a policy library — it must be a JSON array of {name, wording} entries';
+    return out;
+  }
+  var merged = Array.isArray(existing) ? existing.slice() : [];
+  var now = nowISO || new Date().toISOString();
+  incoming.forEach(function(raw, i) {
+    var name = (raw && typeof raw.name === 'string') ? raw.name.trim() : '';
+    var wording = (raw && typeof raw.wording === 'string') ? raw.wording.trim() : '';
+    if(!name) { out.skipped.push('entry ' + (i + 1) + ': no policy name'); return; }
+    if(!wording) { out.skipped.push(name + ': no wording'); return; }
+    if(wording.length > POLICY_WORDING_CHAR_CAP) out.oversize.push(name);
+    var at = -1;
+    for(var j = 0; j < merged.length; j++) if(merged[j] && merged[j].name === name) { at = j; break; }
+    var keepId = (at >= 0 && merged[at].id) ? merged[at].id
+      : 'pol_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '_' + i;
+    var pol = { id: keepId, name: name, wording: wording, updated: now,
+                addedBy: who || 'Imported', source: 'local' };
+    if(at >= 0) { merged[at] = pol; out.replaced.push(name); }
+    else { merged.push(pol); out.added.push(name); }
+  });
+  out.merged = merged;
+  return out;
+}
+
 function getPolicies1() {
   try { return JSON.parse(localStorage.getItem('mp_policies') || '[]'); } catch(e) { return []; }
 }
@@ -11969,8 +12005,10 @@ function buildPolicyLibraryHTML1() {
   var h = '<div class="card">';
   h += '<div class="ct" style="display:flex;justify-content:space-between;align-items:center">Policy Library <span style="font-weight:400;font-size:11px;color:var(--tx3)">('+pols.length+' saved)</span>';
   h += '<button class="btn bs" type="button" style="font-size:11px;padding:4px 10px;margin-left:auto" onclick="if(typeof FB_READY!==\'undefined\'&&FB_READY&&typeof syncPoliciesFromFirebase===\'function\'){syncPoliciesFromFirebase();this.textContent=\'Syncing...\';var me=this;setTimeout(function(){me.textContent=\'🔄 Pull from Firebase\';},2500);}else{toast(\'Connect to Firebase first — check Settings below\');}">🔄 Pull from Firebase</button>';
+  h += '<button class="btn bs" type="button" style="font-size:11px;padding:4px 10px;margin-left:6px" onclick="var i=document.getElementById(\'pol_lib_import\');if(i)i.click()">⬆ Import library file</button>';
+  h += '<input type="file" id="pol_lib_import" accept=".json,application/json" style="display:none" onchange="importPolicyLibraryFile(this)">';
   h += '</div>';
-  h += '<div class="ib" style="margin-bottom:12px"><p>Save insurer policy documents here. The AI reads the full wording before every evaluation and quotes exact clauses.</p></div>';
+  h += '<div class="ib" style="margin-bottom:12px"><p>Save insurer policy documents here. The AI reads the full wording before every evaluation and quotes exact clauses.</p><p style="margin-top:6px">Import library file takes a <b>.json</b> file holding a list of policies, each with a <b>name</b> and its full <b>wording</b>. A policy whose name already exists is replaced, not duplicated.</p></div>';
   if (pols.length) {
     pols.forEach(function(p, i) {
       var wc = p.wording ? p.wording.split(/\s+/).filter(Boolean).length : 0;
@@ -12011,6 +12049,34 @@ function buildPolicyLibraryHTML1() {
   h += '<button class="btn bs" type="button" id="btn_clear_policy">Clear</button>';
   h += '</div></div></div>';
   return h;
+}
+
+function importPolicyLibraryFile(fileInput) {
+  var f = fileInput && fileInput.files && fileInput.files[0];
+  if(!f) return;
+  var rdr = new FileReader();
+  rdr.onload = function() {
+    var parsed;
+    try { parsed = JSON.parse(String(rdr.result || '')); }
+    catch(e) { toast('⚠ Could not read that file — it is not valid JSON: ' + e.message, 8000); fileInput.value = ''; return; }
+    var who = (typeof S === 'function' ? S().name : '') || 'Imported';
+    var res = mergeImportedPolicies(getPolicies1(), parsed, who, new Date().toISOString());
+    if(res.error) { toast('⚠ ' + res.error, 9000); fileInput.value = ''; return; }
+    if(!res.added.length && !res.replaced.length) {
+      toast('Nothing imported. ' + (res.skipped.join('; ') || 'The file held no usable policies.'), 9000);
+      fileInput.value = ''; return;
+    }
+    savePolicies1(res.merged);
+    var msg = '✓ Imported ' + res.added.length + ' new, replaced ' + res.replaced.length;
+    if(res.skipped.length) msg += ' — skipped ' + res.skipped.length + ' (' + res.skipped.slice(0, 2).join('; ') + ')';
+    if(res.oversize.length) msg += ' — ⚠ over the ' + Math.round(POLICY_WORDING_CHAR_CAP / 1000) + 'KB limit and will be cut: ' + res.oversize.join(', ');
+    toast(msg, 10000);
+    console.log('[Policies] Import:', res);
+    fileInput.value = '';
+    if(typeof renderSet === 'function') renderSet();
+  };
+  rdr.onerror = function() { toast('⚠ Could not read that file', 6000); fileInput.value = ''; };
+  rdr.readAsText(f);
 }
 
 function wirePolicyLibrary1() {

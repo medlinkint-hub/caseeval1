@@ -124,6 +124,62 @@ check('a decision made on a partial policy is held for review',
 check('and that outcome cannot be stated to the claimant',
   /DECISION NOT FINAL/.test(held.email), held.email.slice(0, 160));
 
+// ── Importing a library file ────────────────────────────────────────────
+// The seven published Globelink EU wordings are ~150,000 characters each, so
+// they cannot be pasted in by hand. An import that silently dropped or
+// duplicated one would only be discovered when an evaluation cited the wrong
+// contract, so the merge rules are checked directly.
+const imp = await page.evaluate(() => {
+  const w = (n) => 'wording body '.repeat(n);
+  const file = [
+    { name: 'Globelink EU — issued 29 Nov 2023 to 11 Mar 2025 (HDI) [V1 29-11-2023]', wording: w(50) },
+    { name: 'Globelink EU — issued 01 Oct 2022 to 19 Mar 2023 (Collinson) [01-10-2022]', wording: w(40) },
+  ];
+  const first = mergeImportedPolicies([], file, 'Dr Sami', '2026-12-22T00:00:00.000Z');
+  // Importing the same file again must replace, not duplicate.
+  const again = mergeImportedPolicies(first.merged, file, 'Dr Sami', '2026-12-23T00:00:00.000Z');
+  return {
+    first: { added: first.added.length, replaced: first.replaced.length, count: first.merged.length,
+             ids: first.merged.map(p => p.id), names: first.merged.map(p => p.name) },
+    again: { added: again.added.length, replaced: again.replaced.length, count: again.merged.length,
+             ids: again.merged.map(p => p.id), updated: again.merged.map(p => p.updated) },
+    // Entries that cannot be used.
+    noName:    mergeImportedPolicies([], [{ wording: 'x' }], 'me', 'T'),
+    noWording: mergeImportedPolicies([], [{ name: 'Empty policy' }], 'me', 'T'),
+    notArray:  mergeImportedPolicies([], { name: 'a', wording: 'b' }, 'me', 'T'),
+    nul:       mergeImportedPolicies([], null, 'me', 'T'),
+    // Over the cap: imported, but called out.
+    over:      mergeImportedPolicies([], [{ name: 'Huge', wording: 'y'.repeat(POLICY_WORDING_CHAR_CAP + 10) }], 'me', 'T'),
+    // A good entry alongside a bad one: the good one still lands.
+    mixed:     mergeImportedPolicies([], [{ name: 'Good', wording: 'real wording' }, { name: '', wording: 'z' }], 'me', 'T'),
+  };
+});
+
+check('a library file imports every policy in it',
+  imp.first.added === 2 && imp.first.count === 2 && imp.first.replaced === 0, JSON.stringify(imp.first));
+check('each imported policy gets its own id',
+  new Set(imp.first.ids).size === 2 && imp.first.ids.every(Boolean), JSON.stringify(imp.first.ids));
+check('re-importing the same file replaces rather than duplicates',
+  imp.again.count === 2 && imp.again.replaced === 2 && imp.again.added === 0, JSON.stringify(imp.again));
+check('a replaced policy keeps its id, so the shared copy is updated not duplicated',
+  JSON.stringify(imp.again.ids) === JSON.stringify(imp.first.ids),
+  JSON.stringify({ before: imp.first.ids, after: imp.again.ids }));
+check('and its timestamp moves on',
+  imp.again.updated.every(u => u === '2026-12-23T00:00:00.000Z'), JSON.stringify(imp.again.updated));
+
+check('an entry with no name is skipped, not imported nameless',
+  imp.noName.added.length === 0 && imp.noName.skipped.length === 1, JSON.stringify(imp.noName.skipped));
+check('an entry with no wording is skipped, not imported empty',
+  imp.noWording.added.length === 0 && imp.noWording.skipped.length === 1, JSON.stringify(imp.noWording.skipped));
+check('a file that is not a policy library is refused with a reason',
+  !!imp.notArray.error && /JSON array/.test(imp.notArray.error), JSON.stringify(imp.notArray.error));
+check('null input is refused, not treated as empty', !!imp.nul.error, JSON.stringify(imp.nul.error));
+check('a wording over the cap is imported but called out',
+  imp.over.added.length === 1 && imp.over.oversize.length === 1, JSON.stringify({ added: imp.over.added, over: imp.over.oversize }));
+check('one bad entry does not lose the good ones',
+  imp.mixed.added.length === 1 && imp.mixed.skipped.length === 1 && imp.mixed.merged.length === 1,
+  JSON.stringify({ added: imp.mixed.added, skipped: imp.mixed.skipped }));
+
 check('no page errors were raised', errors.length === 0, errors.join(' | '));
 await browser.close();
 console.log(failures === 0
