@@ -95,3 +95,9 @@ jobs:
       # a document anyone can rely on.
       - name: Evaluation tables render as tables
         run: npm run test:render
+
+      # A decision the system is holding for a second reviewer must not leave
+      # the building as a green APPROVED, and must never be announced to a
+      # claimant before it is confirmed.
+      - name: A held decision cannot be presented as final
+        run: npm run test:held
