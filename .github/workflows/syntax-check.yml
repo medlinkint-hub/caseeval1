@@ -101,3 +101,16 @@ jobs:
       # claimant before it is confirmed.
       - name: A held decision cannot be presented as final
         run: npm run test:held
+
+      # An evaluation the model cut short - skipping the limits and the
+      # arithmetic, then signing off with a placeholder where the money goes -
+      # must not pass as a finished one.
+      - name: A cut-short evaluation cannot pass as finished
+        run: npm run test:incomplete
+
+      # A full travel wording runs to ~153,600 characters. The old 100,000-char
+      # cap dropped the last third - the General Definitions and the sports
+      # appendices, i.e. the clauses that decide claims - and reported the
+      # trimmed size, so a partial policy looked complete.
+      - name: A full policy wording reaches the model
+        run: npm run test:policy

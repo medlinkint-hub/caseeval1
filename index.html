@@ -2050,10 +2050,50 @@ Congenital conditions
 8. BENEFIT LIMITS AND SUBLIMITS
 - Benefit category, sublimit, prior claims this year, copay/deductible.
 
-9. INVOICE AND COST CONTAINMENT ANALYSIS (LAYER C)
-- Itemise charges. R&C assessment using Section III benchmarks for the country.
-- Flag specific items: excessive (>150% of HIGH benchmark), duplicate, non-medical, bundled.
-- Cost-containment opportunities with estimated savings.
+9. ECONOMIC AND INVOICE ANALYSIS (LAYER C)
+MANDATORY IN EVERY EVALUATION, whatever the claim is worth and however obvious the outcome looks. Never write "not applicable" against this section, never compress it into a paragraph, and never drop a sub-block to save room. Where a sub-block genuinely has nothing in it, write its heading and "none", with the reason. A report that reaches a figure without this section is incomplete and will be held for review.
+
+9.1 DOCUMENT INVENTORY - one markdown table row per financial document in the file (invoice, receipt, bill, pharmacy slip, bank or card record, credit note, refund advice, claim form, fee estimate). Column order:
+  No. | Document type | Issuer | Document ref | Date | Currency | Gross amount | Amount in EUR | What it evidences | Legible?
+Rules:
+- EVERY financial document gets a row, including ones you end up disregarding; say in "What it evidences" why a disregarded one is listed.
+- "Legible?" is "yes", "partial - name the field", or "no". A figure taken from a partially legible document must be marked as such everywhere it is used later.
+- Never merge two documents into one row, and never split one document across rows.
+- Close with a TOTAL row for the EUR column.
+
+9.2 CLAIMED AMOUNT - RECONCILIATION
+The claimed amount is routinely stated more than once and the versions routinely disagree. Set out each version with its source named against it:
+  - the figure on the claimant's own claim form
+  - the figure in the case record or referral
+  - the sum of the documents listed in 9.1
+Then state which figure you are evaluating against, and why. Where they differ, give the difference in EUR and the reason for it (a document missing, a currency not converted, a figure keyed wrong, a second insured person on the same invoice, an amount claimed that no document supports). NEVER silently adopt one version. Where no document supports part of a claimed figure, say so plainly: that part is unevidenced, which is a different finding from unreconciled.
+
+9.3 PAYMENT AND SETTLEMENT EVIDENCE
+Establish for each invoice what was actually paid, and by whom. That is not the same as what was billed. One markdown table:
+  No. | Invoice | Billed | Advance or deposit already paid | Credit or discount applied | Balance shown as due | Actually paid by claimant | Paid by whom | Evidence
+Rules, each of which exists because it has been got wrong:
+- A line that REDUCES the balance - an advance, a deposit, a prepayment, a line reading "less advance" or a negative line - is money the claimant HAD ALREADY PAID, being applied against the bill. It is NOT a refund to the claimant and it does NOT reduce the claimant's outlay. The outlay is the advance PLUS the balance that was then settled.
+- A REFUND is money that went back to the claimant. Treat a sum as refunded only where a document shows it returning to them (a credit note paid out, a card refund, a bank credit). Where a document is ambiguous between a credit applied and a refund paid out, do NOT pick one: list it under PENDING INFORMATION and name the document that would settle it.
+- Say of every figure you quote whether it is a BALANCE DUE or a TOTAL PAID. Never let the two stand unlabelled in the same analysis.
+- Where a public scheme, another insurer, an employer or an assistance company paid part, give the amount and the payer, and deduct it as a third-party payment, not as a non-covered item.
+- Where the claimant has not paid yet, say so: the claim is then for an outstanding liability rather than a reimbursement, and the settlement route differs.
+
+9.4 ITEMISED CHARGE ANALYSIS - one markdown table row per charge line, across every invoice. Column order:
+  No. | Invoice | Date of service | Charge description (as written) | Qty | Unit price | Line total | Category | Benchmark LOW-HIGH | Assessment | Eligible amount | Reason
+Rules:
+- Quote the charge description AS WRITTEN on the document, then add your reading of it in brackets where it is abbreviated or in another language. Never silently translate a charge into something the document does not say.
+- Assessment is exactly one of: REASONABLE / ABOVE BENCHMARK / EXCESSIVE (over 150% of the HIGH benchmark) / DUPLICATE / NON-MEDICAL / BUNDLED OR DOUBLE-BILLED / NOT COVERED / UNVERIFIABLE.
+- The benchmark range comes from the Section III benchmarks for the country of treatment; name that country. Where no benchmark exists for the country or the item, write "no benchmark" and say so in the reason rather than inventing a range.
+- The reason must be specific and checkable - "theatre fee billed twice: invoice 2 line 4 and invoice 3 line 1", not "appears duplicated".
+- A line that cannot be read or priced is UNVERIFIABLE and goes to PENDING INFORMATION. Never price it at zero and never at full.
+- Close with a TOTAL row over Line total and Eligible amount, and check that the columns add up.
+
+9.5 CURRENCY AND EXCHANGE
+For every non-EUR figure give: the original currency and amount, the rate applied, the date the rate is taken at, and the source of the rate. Use ONE rate date for the whole evaluation and say which it is. Where an invoice covers more than one insured person, show the split arithmetic in full BEFORE converting, so the per-person figure can be checked.
+
+9.6 COST CONTAINMENT
+  No. | Finding | Basis (benchmark, duplicate, non-covered, third-party payer, negotiable) | Amount at stake | Recommended action
+Give the total of the savings identified. Where there are none, write "none identified" and say what you checked.
 
 MANDATORY FINANCIAL CALCULATION:
 ┌─────────────────────────────────────────────┐
@@ -2061,12 +2101,14 @@ MANDATORY FINANCIAL CALCULATION:
 │ LESS: Non-covered items:     EUR [amount]   │
 │ LESS: Excessive charges:     EUR [amount]   │
 │ LESS: Wear & tear:           EUR [amount]   │
+│ LESS: Paid by third party:   EUR [amount]   │
 │ LESS: Annual deductible:     EUR [amount]   │
 │ SUBTOTAL:                    EUR [amount]   │
 │ LESS: Co-payment ([%]%):     EUR [amount]   │
 │ NET ELIGIBLE AMOUNT:         EUR [amount]   │
 │ POTENTIAL SAVINGS:           EUR [amount]   │
 └─────────────────────────────────────────────┘
+Show EVERY line, including the nil ones, so a reader can see each was considered rather than forgotten. GROSS AMOUNT CLAIMED must be the figure you settled on in 9.2. Every non-zero deduction must trace to numbered rows in 9.3, 9.4 or 9b - put those row numbers in brackets after the line. Add the column up and check it before you write it; a calculation that does not balance is a defect, not a rounding difference.
 
 9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
 Include this section for ANY claim involving lost, stolen or damaged personal belongings, whether or not a WEAR & TEAR / DEPRECIATION block appears in the case data. With no such claim, write "Not applicable - no personal-effects items claimed" and move on.
@@ -2469,6 +2511,97 @@ function buildInvoiceBreakdown(caseId) {
   lines.push('  (Exchange rates: '+(typeof FX_LIVE!=='undefined' && FX_LIVE ? 'live rates, updated '+getFxRatesAge()+' min ago' : 'built-in approximate rates, not live')+')');
   lines.push('=== END INVOICES ===\n');
   return lines.join('\n');
+}
+
+// Is an evaluation actually finished, or did it just end?
+//
+// The existing checks catch an empty reply and a missing DECISION line. They
+// do not catch the case in between: the model runs out of output budget,
+// skips the middle of the report and jumps to a decision anyway. That happened
+// on a real claim - the model spent its whole 64,000-token budget, omitted the
+// benefit limits and the mandatory financial calculation, and signed off
+// "APPROVED - AMOUNT: EUR [full claimed amount as per itemized bill]". A
+// bracketed placeholder where the figure should be, presented as a settled
+// approval.
+//
+// Each of these means the report cannot be relied on as it stands.
+// A full travel policy wording runs to roughly 150,000 characters. The cap
+// that used to sit here was 100,000, applied silently: it dropped the last
+// third of a wording — where the General Definitions, the sports and
+// winter-sports appendices and part of the exclusions live, i.e. the clauses
+// that actually decide claims — and then the status line reported the TRIMMED
+// size, so nothing looked wrong. A policy the model only partly saw must be
+// visible as such, both to the model and to the reviewer.
+var POLICY_WORDING_CHAR_CAP = 250000;
+
+function capPolicyWording(wording, cap) {
+  cap = cap || POLICY_WORDING_CHAR_CAP;
+  var pw = String(wording || '').trim(), full = pw.length;
+  if(full <= cap) return { text: pw, full: full, note: '' };
+  var lost = full - cap;
+  return {
+    text: pw.substring(0, cap)
+      + '\n\n[POLICY WORDING TRUNCATED AT ' + cap.toLocaleString() + ' CHARACTERS OF '
+      + full.toLocaleString() + '. The remaining ' + lost.toLocaleString() + ' characters — which in a '
+      + 'travel wording normally carry the General Definitions, the sports and winter-sports '
+      + 'appendices and part of the exclusions — were NOT supplied to you. If a clause or '
+      + 'definition you need is not above, do NOT conclude that it does not exist: state that it '
+      + 'fell outside the supplied extract and list it under PENDING INFORMATION.]',
+    full: full,
+    note: 'the policy wording was too long to send in full — the model was given the first '
+      + cap.toLocaleString() + ' of ' + full.toLocaleString() + ' characters, so the closing '
+      + 'sections (typically the General Definitions, the appendices and part of the exclusions) '
+      + 'were NOT in front of it'
+  };
+}
+
+function evalIncompleteReasons(text, decision, stopReason, maxTokensUsed) {
+  var t = String(text || ''), dec = String(decision || '').toUpperCase(), out = [];
+
+  if(stopReason === 'max_tokens') {
+    out.push('the model reached its output limit and stopped mid-report, so the evaluation is cut short');
+  }
+
+  // A placeholder where the money should be. The model writes these when it is
+  // running out of room: "EUR [full claimed amount as per itemized bill]".
+  var amtLine = (t.match(/^[^\S\n]*APPROVED AMOUNT\s*:\s*([^\n]*)$/im) || [])[1];
+  if(amtLine != null) {
+    var a = amtLine.trim();
+    if(/\[[^\]]*\]|\bTBC\b|\bTBD\b|to be (?:confirmed|determined|advised)|as per (?:the )?(?:itemi[sz]ed )?bill|full claimed amount/i.test(a)) {
+      out.push('the approved amount is a placeholder ("' + a.slice(0, 80) + '"), not a figure');
+    } else if(/^(APPROV|PARTIAL)/.test(dec) && !/\d/.test(a)) {
+      out.push('the decision is ' + dec + ' but no approved amount was stated');
+    }
+  } else if(/^(APPROV|PARTIAL)/.test(dec)) {
+    out.push('the decision is ' + dec + ' but the report carries no APPROVED AMOUNT line at all');
+  }
+
+  // Section 9's financial calculation is where the arithmetic of a payment
+  // lives. MAP-1733 signed off an approval without it: a figure with no
+  // working behind it cannot be checked by anyone. If money is being paid,
+  // the calculation must be in the report.
+  if(/^(APPROV|PARTIAL)/.test(dec) && !/GROSS AMOUNT CLAIMED/i.test(t)) {
+    out.push('the mandatory financial calculation is missing, so the approved amount has no arithmetic behind it');
+  }
+
+  // The mandated report runs 1..13. A gap in the middle means whole sections -
+  // benefit limits, the financial calculation - were never written.
+  var seen = {};
+  (t.match(/^[^\S\n]*#{0,6}[^\S\n]*(\d{1,2})[a-z]?\.[^\S\n]+[A-Z]/gm) || []).forEach(function(h) {
+    var num = parseInt((h.match(/(\d{1,2})/) || [])[1], 10);
+    if(num >= 1 && num <= 13) seen[num] = true;
+  });
+  var present = Object.keys(seen).map(Number).sort(function(x, y){ return x - y; });
+  if(present.length >= 3) {
+    var missing = [];
+    for(var i = present[0]; i < present[present.length - 1]; i++) if(!seen[i]) missing.push(i);
+    // One stray gap is normal (a section legitimately not applicable and
+    // folded away); several consecutive is the report stopping short.
+    if(missing.length >= 3) {
+      out.push('sections ' + missing.join(', ') + ' of the mandated report are missing, including the ones that set out the limits and the arithmetic');
+    }
+  }
+  return out;
 }
 
 // Given a partial evaluation that ended without the mandatory final DECISION
@@ -2972,7 +3105,17 @@ async function runEval(caseId) {
   // without actual wording, no policy logic can be applied.
   var policyAbsent = !policyWording && !inlinePolicyDetected && !_uploadedPolicyFile;
 
-  if(policyWording&&policyWording.trim()){var pw=policyWording.trim();if(pw.length>100000)pw=pw.substring(0,100000)+'\n[...]';
+  // A full travel policy wording runs to roughly 150,000 characters. The old
+  // 100,000-character cut silently dropped the last third of one - which is
+  // where the General Definitions, the sports and winter-sports appendices and
+  // part of the exclusions live, i.e. the clauses that decide claims - and then
+  // reported the TRIMMED size in the status line, so nothing looked wrong.
+  var POLICY_CHAR_CAP = POLICY_WORDING_CHAR_CAP;
+  var _policyTruncatedNote = '';
+  if(policyWording&&policyWording.trim()){
+    var _capped = capPolicyWording(policyWording, POLICY_CHAR_CAP);
+    var pw = _capped.text, _pwFull = _capped.full;
+    _policyTruncatedNote = _capped.note;
     // Detect if a full policy PDF is also attached as a case file — it may be more complete than the library version
     var _policyKeywordsRx = /policy|wording|insurance|terms|conditions|certificate|coverage|benefits/i;
     var _hasUploadedPolicyFile = !!_uploadedPolicyFile || FILES.some(function(f){ return f.data && (_policyKeywordsRx.test(f.name||'') || f.ext==='pdf'); });
@@ -2985,7 +3128,7 @@ async function runEval(caseId) {
     } else {
       _policyImportant = 'IMPORTANT: Quote specific clauses in your decision. Do not reference any other insurance product not mentioned in this policy.';
     }
-    sys='=== POLICY: '+policySource+' ==='+nl+pw+nl+'=== END POLICY ==='+nl+nl+_policyImportant+nl+nl+sys;setEvSt('run','📋 '+policySource+' policy loaded ('+Math.round(pw.length/1000)+'KB)'+(_hasUploadedPolicyFile?' + full PDF attached':'') +' — evaluating...');
+    sys='=== POLICY: '+policySource+' ==='+nl+pw+nl+'=== END POLICY ==='+nl+nl+_policyImportant+nl+nl+sys;setEvSt('run','📋 '+policySource+' policy loaded ('+Math.round(_pwFull/1000)+'KB'+(_policyTruncatedNote?' — ⚠ only first '+Math.round(POLICY_CHAR_CAP/1000)+'KB sent':'')+')'+(_hasUploadedPolicyFile?' + full PDF attached':'') +' — evaluating...');
     console.log('[runEval] Policy matched:', policySource, pw.length, 'chars', _uploadedPolicyFile ? '(from uploaded file — exclusive mode)' : (_hasUploadedPolicyFile ? '(+ uploaded policy file)' : ''));
   } else if(inlinePolicyDetected || (_uploadedPolicyFile && !policyWording)) {
     // Inline policy file present — Claude will read it from msgContent attachments
@@ -3860,7 +4003,7 @@ async function runEval(caseId) {
             + 'DECISION: '+savedDecision+'\n'
             + 'CITED POLICY CLAUSE: '+_citedClause+'\n'
             + 'STATED REASON: '+_citedReason+'\n\n'
-            + '=== POLICY WORDING ===\n'+policyWording.trim().substring(0,60000)+'\n=== END POLICY WORDING ===\n\n'
+            + '=== POLICY WORDING ===\n'+policyWording.trim().substring(0,POLICY_CHAR_CAP)+'\n=== END POLICY WORDING ===\n\n'
             + 'Reply in EXACTLY this format, nothing else:\n'
             + 'SUPPORTED: yes OR no\n'
             + 'ISSUE: [one sentence describing the problem, or "none" if supported]';
@@ -3881,6 +4024,25 @@ async function runEval(caseId) {
         console.warn('[runEval] Verification pass failed (non-blocking):', verifyErr.message);
       }
     }
+
+    // An evaluation that was cut short is held on exactly the same footing as
+    // one whose clause citation could not be confirmed: it must not leave the
+    // building as a settled decision.
+    try {
+      var _incomplete = evalIncompleteReasons(finalResult, savedDecision, _stopReasonNote, 0);
+      if(_incomplete.length) {
+        var _incText = 'The evaluation is INCOMPLETE — ' + _incomplete.join('; ') + '. Re-run it before relying on this report.';
+        _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _incText) : _incText;
+        console.warn('[runEval] Evaluation held as incomplete:', _incomplete);
+      }
+      if(_policyTruncatedNote) {
+        // The decision rests on a policy the model only partly saw. That is a
+        // reviewer's call, not something to be discovered later from the figures.
+        var _truncText = 'The evaluation was made against an INCOMPLETE POLICY — ' + _policyTruncatedNote + '. Any finding that a clause is absent may simply mean it was past the cut.';
+        _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _truncText) : _truncText;
+        console.warn('[runEval] Evaluation held — policy wording truncated:', _policyTruncatedNote);
+      }
+    } catch(incErr) { console.warn('[runEval] Completeness check failed:', incErr.message); }
 
     // Store eval history (keep last 5 evaluations)
     var currentCase = getC(caseId);
@@ -10318,7 +10480,7 @@ function pushPoliciesToFirebase(silent) {
       policies.forEach(function(pol){
         if(!pol.id) pol.id = 'pol_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
         var lean = Object.assign({}, pol, {
-          wording: (pol.wording||'').substring(0, 200000)
+          wording: (pol.wording||'').substring(0, POLICY_WORDING_CHAR_CAP)
         });
         pushPromises.push(FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(lean)
           .catch(function(e){ console.warn('[Firebase] Policy push failed:', e.message); throw e; }));
@@ -10342,7 +10504,7 @@ function pushPoliciesToFirebase(silent) {
     setFBStatus('err', e.message.substring(0,40));
     policies.forEach(function(pol){
       if(!pol.id) pol.id = 'pol_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
-      var lean = Object.assign({}, pol, { wording: (pol.wording||'').substring(0, 200000) });
+      var lean = Object.assign({}, pol, { wording: (pol.wording||'').substring(0, POLICY_WORDING_CHAR_CAP) });
       FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(lean, {merge:true})
         .catch(function(e2){ console.warn('[Firebase] Policy push failed:', e2.message); });
     });
@@ -10427,7 +10589,7 @@ function forceSyncNow() {
       }).then(function(){
         var writes = policies.map(function(pol){
           if(!pol.id) pol.id = 'pol_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
-          return FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(Object.assign({},pol,{wording:(pol.wording||'').substring(0,200000)}));
+          return FB_DB.collection(FB_POLICIES_KEY).doc(pol.id).set(Object.assign({},pol,{wording:(pol.wording||'').substring(0,POLICY_WORDING_CHAR_CAP)}));
         });
         return Promise.all(writes);
       }).then(function(){
@@ -11781,6 +11943,42 @@ setTimeout(function(){
 // ══════════════════════════════════════════════
 
 // ── POLICY LIBRARY ──────────────────────────
+// Merge a policy-library file (an array of {name, wording}) into the library.
+// Kept separate from the file reading so the merge rules can be tested: an
+// import that silently dropped or duplicated a wording would be discovered
+// only when an evaluation cited the wrong contract.
+//
+// An entry whose name already exists REPLACES that policy and keeps its
+// existing id, so the Firebase copy is updated rather than duplicated - the
+// policy listener treats Firebase as authoritative, so a duplicate there comes
+// back to every browser.
+function mergeImportedPolicies(existing, incoming, who, nowISO) {
+  var out = { merged: null, added: [], replaced: [], skipped: [], oversize: [] };
+  if(!Array.isArray(incoming)) {
+    out.error = 'the file is not a policy library — it must be a JSON array of {name, wording} entries';
+    return out;
+  }
+  var merged = Array.isArray(existing) ? existing.slice() : [];
+  var now = nowISO || new Date().toISOString();
+  incoming.forEach(function(raw, i) {
+    var name = (raw && typeof raw.name === 'string') ? raw.name.trim() : '';
+    var wording = (raw && typeof raw.wording === 'string') ? raw.wording.trim() : '';
+    if(!name) { out.skipped.push('entry ' + (i + 1) + ': no policy name'); return; }
+    if(!wording) { out.skipped.push(name + ': no wording'); return; }
+    if(wording.length > POLICY_WORDING_CHAR_CAP) out.oversize.push(name);
+    var at = -1;
+    for(var j = 0; j < merged.length; j++) if(merged[j] && merged[j].name === name) { at = j; break; }
+    var keepId = (at >= 0 && merged[at].id) ? merged[at].id
+      : 'pol_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + '_' + i;
+    var pol = { id: keepId, name: name, wording: wording, updated: now,
+                addedBy: who || 'Imported', source: 'local' };
+    if(at >= 0) { merged[at] = pol; out.replaced.push(name); }
+    else { merged.push(pol); out.added.push(name); }
+  });
+  out.merged = merged;
+  return out;
+}
+
 function getPolicies1() {
   try { return JSON.parse(localStorage.getItem('mp_policies') || '[]'); } catch(e) { return []; }
 }
@@ -11807,8 +12005,10 @@ function buildPolicyLibraryHTML1() {
   var h = '<div class="card">';
   h += '<div class="ct" style="display:flex;justify-content:space-between;align-items:center">Policy Library <span style="font-weight:400;font-size:11px;color:var(--tx3)">('+pols.length+' saved)</span>';
   h += '<button class="btn bs" type="button" style="font-size:11px;padding:4px 10px;margin-left:auto" onclick="if(typeof FB_READY!==\'undefined\'&&FB_READY&&typeof syncPoliciesFromFirebase===\'function\'){syncPoliciesFromFirebase();this.textContent=\'Syncing...\';var me=this;setTimeout(function(){me.textContent=\'🔄 Pull from Firebase\';},2500);}else{toast(\'Connect to Firebase first — check Settings below\');}">🔄 Pull from Firebase</button>';
+  h += '<button class="btn bs" type="button" style="font-size:11px;padding:4px 10px;margin-left:6px" onclick="var i=document.getElementById(\'pol_lib_import\');if(i)i.click()">⬆ Import library file</button>';
+  h += '<input type="file" id="pol_lib_import" accept=".json,application/json" style="display:none" onchange="importPolicyLibraryFile(this)">';
   h += '</div>';
-  h += '<div class="ib" style="margin-bottom:12px"><p>Save insurer policy documents here. The AI reads the full wording before every evaluation and quotes exact clauses.</p></div>';
+  h += '<div class="ib" style="margin-bottom:12px"><p>Save insurer policy documents here. The AI reads the full wording before every evaluation and quotes exact clauses.</p><p style="margin-top:6px">Import library file takes a <b>.json</b> file holding a list of policies, each with a <b>name</b> and its full <b>wording</b>. A policy whose name already exists is replaced, not duplicated.</p></div>';
   if (pols.length) {
     pols.forEach(function(p, i) {
       var wc = p.wording ? p.wording.split(/\s+/).filter(Boolean).length : 0;
@@ -11849,6 +12049,34 @@ function buildPolicyLibraryHTML1() {
   h += '<button class="btn bs" type="button" id="btn_clear_policy">Clear</button>';
   h += '</div></div></div>';
   return h;
+}
+
+function importPolicyLibraryFile(fileInput) {
+  var f = fileInput && fileInput.files && fileInput.files[0];
+  if(!f) return;
+  var rdr = new FileReader();
+  rdr.onload = function() {
+    var parsed;
+    try { parsed = JSON.parse(String(rdr.result || '')); }
+    catch(e) { toast('⚠ Could not read that file — it is not valid JSON: ' + e.message, 8000); fileInput.value = ''; return; }
+    var who = (typeof S === 'function' ? S().name : '') || 'Imported';
+    var res = mergeImportedPolicies(getPolicies1(), parsed, who, new Date().toISOString());
+    if(res.error) { toast('⚠ ' + res.error, 9000); fileInput.value = ''; return; }
+    if(!res.added.length && !res.replaced.length) {
+      toast('Nothing imported. ' + (res.skipped.join('; ') || 'The file held no usable policies.'), 9000);
+      fileInput.value = ''; return;
+    }
+    savePolicies1(res.merged);
+    var msg = '✓ Imported ' + res.added.length + ' new, replaced ' + res.replaced.length;
+    if(res.skipped.length) msg += ' — skipped ' + res.skipped.length + ' (' + res.skipped.slice(0, 2).join('; ') + ')';
+    if(res.oversize.length) msg += ' — ⚠ over the ' + Math.round(POLICY_WORDING_CHAR_CAP / 1000) + 'KB limit and will be cut: ' + res.oversize.join(', ');
+    toast(msg, 10000);
+    console.log('[Policies] Import:', res);
+    fileInput.value = '';
+    if(typeof renderSet === 'function') renderSet();
+  };
+  rdr.onerror = function() { toast('⚠ Could not read that file', 6000); fileInput.value = ''; };
+  rdr.readAsText(f);
 }
 
 function wirePolicyLibrary1() {
