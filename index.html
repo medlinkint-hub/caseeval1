@@ -2050,10 +2050,50 @@ Congenital conditions
 8. BENEFIT LIMITS AND SUBLIMITS
 - Benefit category, sublimit, prior claims this year, copay/deductible.
 
-9. INVOICE AND COST CONTAINMENT ANALYSIS (LAYER C)
-- Itemise charges. R&C assessment using Section III benchmarks for the country.
-- Flag specific items: excessive (>150% of HIGH benchmark), duplicate, non-medical, bundled.
-- Cost-containment opportunities with estimated savings.
+9. ECONOMIC AND INVOICE ANALYSIS (LAYER C)
+MANDATORY IN EVERY EVALUATION, whatever the claim is worth and however obvious the outcome looks. Never write "not applicable" against this section, never compress it into a paragraph, and never drop a sub-block to save room. Where a sub-block genuinely has nothing in it, write its heading and "none", with the reason. A report that reaches a figure without this section is incomplete and will be held for review.
+
+9.1 DOCUMENT INVENTORY - one markdown table row per financial document in the file (invoice, receipt, bill, pharmacy slip, bank or card record, credit note, refund advice, claim form, fee estimate). Column order:
+  No. | Document type | Issuer | Document ref | Date | Currency | Gross amount | Amount in EUR | What it evidences | Legible?
+Rules:
+- EVERY financial document gets a row, including ones you end up disregarding; say in "What it evidences" why a disregarded one is listed.
+- "Legible?" is "yes", "partial - name the field", or "no". A figure taken from a partially legible document must be marked as such everywhere it is used later.
+- Never merge two documents into one row, and never split one document across rows.
+- Close with a TOTAL row for the EUR column.
+
+9.2 CLAIMED AMOUNT - RECONCILIATION
+The claimed amount is routinely stated more than once and the versions routinely disagree. Set out each version with its source named against it:
+  - the figure on the claimant's own claim form
+  - the figure in the case record or referral
+  - the sum of the documents listed in 9.1
+Then state which figure you are evaluating against, and why. Where they differ, give the difference in EUR and the reason for it (a document missing, a currency not converted, a figure keyed wrong, a second insured person on the same invoice, an amount claimed that no document supports). NEVER silently adopt one version. Where no document supports part of a claimed figure, say so plainly: that part is unevidenced, which is a different finding from unreconciled.
+
+9.3 PAYMENT AND SETTLEMENT EVIDENCE
+Establish for each invoice what was actually paid, and by whom. That is not the same as what was billed. One markdown table:
+  No. | Invoice | Billed | Advance or deposit already paid | Credit or discount applied | Balance shown as due | Actually paid by claimant | Paid by whom | Evidence
+Rules, each of which exists because it has been got wrong:
+- A line that REDUCES the balance - an advance, a deposit, a prepayment, a line reading "less advance" or a negative line - is money the claimant HAD ALREADY PAID, being applied against the bill. It is NOT a refund to the claimant and it does NOT reduce the claimant's outlay. The outlay is the advance PLUS the balance that was then settled.
+- A REFUND is money that went back to the claimant. Treat a sum as refunded only where a document shows it returning to them (a credit note paid out, a card refund, a bank credit). Where a document is ambiguous between a credit applied and a refund paid out, do NOT pick one: list it under PENDING INFORMATION and name the document that would settle it.
+- Say of every figure you quote whether it is a BALANCE DUE or a TOTAL PAID. Never let the two stand unlabelled in the same analysis.
+- Where a public scheme, another insurer, an employer or an assistance company paid part, give the amount and the payer, and deduct it as a third-party payment, not as a non-covered item.
+- Where the claimant has not paid yet, say so: the claim is then for an outstanding liability rather than a reimbursement, and the settlement route differs.
+
+9.4 ITEMISED CHARGE ANALYSIS - one markdown table row per charge line, across every invoice. Column order:
+  No. | Invoice | Date of service | Charge description (as written) | Qty | Unit price | Line total | Category | Benchmark LOW-HIGH | Assessment | Eligible amount | Reason
+Rules:
+- Quote the charge description AS WRITTEN on the document, then add your reading of it in brackets where it is abbreviated or in another language. Never silently translate a charge into something the document does not say.
+- Assessment is exactly one of: REASONABLE / ABOVE BENCHMARK / EXCESSIVE (over 150% of the HIGH benchmark) / DUPLICATE / NON-MEDICAL / BUNDLED OR DOUBLE-BILLED / NOT COVERED / UNVERIFIABLE.
+- The benchmark range comes from the Section III benchmarks for the country of treatment; name that country. Where no benchmark exists for the country or the item, write "no benchmark" and say so in the reason rather than inventing a range.
+- The reason must be specific and checkable - "theatre fee billed twice: invoice 2 line 4 and invoice 3 line 1", not "appears duplicated".
+- A line that cannot be read or priced is UNVERIFIABLE and goes to PENDING INFORMATION. Never price it at zero and never at full.
+- Close with a TOTAL row over Line total and Eligible amount, and check that the columns add up.
+
+9.5 CURRENCY AND EXCHANGE
+For every non-EUR figure give: the original currency and amount, the rate applied, the date the rate is taken at, and the source of the rate. Use ONE rate date for the whole evaluation and say which it is. Where an invoice covers more than one insured person, show the split arithmetic in full BEFORE converting, so the per-person figure can be checked.
+
+9.6 COST CONTAINMENT
+  No. | Finding | Basis (benchmark, duplicate, non-covered, third-party payer, negotiable) | Amount at stake | Recommended action
+Give the total of the savings identified. Where there are none, write "none identified" and say what you checked.
 
 MANDATORY FINANCIAL CALCULATION:
 ┌─────────────────────────────────────────────┐
@@ -2061,12 +2101,14 @@ MANDATORY FINANCIAL CALCULATION:
 │ LESS: Non-covered items:     EUR [amount]   │
 │ LESS: Excessive charges:     EUR [amount]   │
 │ LESS: Wear & tear:           EUR [amount]   │
+│ LESS: Paid by third party:   EUR [amount]   │
 │ LESS: Annual deductible:     EUR [amount]   │
 │ SUBTOTAL:                    EUR [amount]   │
 │ LESS: Co-payment ([%]%):     EUR [amount]   │
 │ NET ELIGIBLE AMOUNT:         EUR [amount]   │
 │ POTENTIAL SAVINGS:           EUR [amount]   │
 └─────────────────────────────────────────────┘
+Show EVERY line, including the nil ones, so a reader can see each was considered rather than forgotten. GROSS AMOUNT CLAIMED must be the figure you settled on in 9.2. Every non-zero deduction must trace to numbered rows in 9.3, 9.4 or 9b - put those row numbers in brackets after the line. Add the column up and check it before you write it; a calculation that does not balance is a defect, not a rounding difference.
 
 9b. WEAR AND TEAR / DEPRECIATION (baggage and personal effects)
 Include this section for ANY claim involving lost, stolen or damaged personal belongings, whether or not a WEAR & TEAR / DEPRECIATION block appears in the case data. With no such claim, write "Not applicable - no personal-effects items claimed" and move on.
@@ -2502,6 +2544,14 @@ function evalIncompleteReasons(text, decision, stopReason, maxTokensUsed) {
     }
   } else if(/^(APPROV|PARTIAL)/.test(dec)) {
     out.push('the decision is ' + dec + ' but the report carries no APPROVED AMOUNT line at all');
+  }
+
+  // Section 9's financial calculation is where the arithmetic of a payment
+  // lives. MAP-1733 signed off an approval without it: a figure with no
+  // working behind it cannot be checked by anyone. If money is being paid,
+  // the calculation must be in the report.
+  if(/^(APPROV|PARTIAL)/.test(dec) && !/GROSS AMOUNT CLAIMED/i.test(t)) {
+    out.push('the mandatory financial calculation is missing, so the approved amount has no arithmetic behind it');
   }
 
   // The mandated report runs 1..13. A gap in the middle means whole sections -

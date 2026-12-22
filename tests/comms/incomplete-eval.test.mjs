@@ -43,21 +43,24 @@ const CUT = [1,2,3,4,5,12];          // what MAP-1733 actually contained
 
 const r = await page.evaluate(([all, cut]) => {
   const f = (text, dec, stop) => evalIncompleteReasons(text, dec, stop, 0);
-  const good = all + '\nDECISION: APPROVED\nAPPROVED AMOUNT: EUR 4940.00\n';
+  // A finished report carries the mandatory financial calculation.
+  const BOX = '\nGROSS AMOUNT CLAIMED:  EUR 5190.00\nNET ELIGIBLE AMOUNT:   EUR 4900.00\n';
+  const good = all + BOX + '\nDECISION: APPROVED\nAPPROVED AMOUNT: EUR 4940.00\n';
   return {
     // The real one.
     real: f(cut + '\nDECISION: APPROVED\nAPPROVED AMOUNT: EUR [full claimed amount as per itemized bill]\n', 'APPROVED', null),
     placeholder: f(good.replace('EUR 4940.00', 'EUR [full claimed amount as per itemized bill]'), 'APPROVED', null),
     tbc: f(good.replace('EUR 4940.00', 'TBC'), 'APPROVED', null),
     noFigure: f(good.replace('EUR 4940.00', 'as per the itemised bill'), 'APPROVED', null),
-    noLine: f(all + '\nDECISION: APPROVED\n', 'APPROVED', null),
+    noLine: f(all + BOX + '\nDECISION: APPROVED\n', 'APPROVED', null),
+    noBox: f(all + '\nDECISION: APPROVED\nAPPROVED AMOUNT: EUR 4940.00\n', 'APPROVED', 'end_turn'),
     hitCap: f(good, 'APPROVED', 'max_tokens'),
     // Must NOT fire.
     complete: f(good, 'APPROVED', 'end_turn'),
-    partialOk: f(all + '\nDECISION: PARTIALLY APPROVED\nAPPROVED AMOUNT: EUR 87.36\n', 'PARTIALLY APPROVED', 'end_turn'),
+    partialOk: f(all + BOX + '\nDECISION: PARTIALLY APPROVED\nAPPROVED AMOUNT: EUR 87.36\n', 'PARTIALLY APPROVED', 'end_turn'),
     declined: f(all + '\nDECISION: DECLINED\nAPPROVED AMOUNT: EUR 0.00\n', 'DECLINED', 'end_turn'),
     pending: f(all + '\nDECISION: PENDING INFORMATION\n', 'PENDING INFORMATION', 'end_turn'),
-    oneGap: f(sectionsMinus(all, 7) + '\nDECISION: APPROVED\nAPPROVED AMOUNT: EUR 10.00\n', 'APPROVED', 'end_turn'),
+    oneGap: f(sectionsMinus(all, 7) + BOX + '\nDECISION: APPROVED\nAPPROVED AMOUNT: EUR 10.00\n', 'APPROVED', 'end_turn'),
   };
   function sectionsMinus(text, drop) {
     return text.split('\n\n').filter(b => !b.startsWith(drop + '. ')).join('\n\n');
@@ -81,6 +84,9 @@ check('an approval with no amount line at all is caught',
   r.noLine.some(x => /no APPROVED AMOUNT line/.test(x)), JSON.stringify(r.noLine));
 check('hitting the output limit is caught even when the report looks whole',
   r.hitCap.some(x => /output limit/.test(x)), JSON.stringify(r.hitCap));
+
+check('an approval with no financial calculation is flagged',
+  r.noBox.some(x => /financial calculation is missing/.test(x)), JSON.stringify(r.noBox));
 
 // And the cases that must pass cleanly.
 check('a complete approval is not flagged', r.complete.length === 0, JSON.stringify(r.complete));
