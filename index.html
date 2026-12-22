@@ -5589,6 +5589,49 @@ function buildInvoiceAnnexHTML(caseId, skipTW) {
   return invTableHtml + _twAnnex;
 }       // end buildInvoiceAnnexHTML
 
+// ── Is this decision allowed to be presented as final? ─────────
+//
+// When the clause-citation check fails, or the AI did not see every document,
+// runEval holds the case at "reviewing" and records what it would become in
+// pendingStatus. The case screen respects that hold. The documents that LEAVE
+// the building did not: the PDF and the saved report printed a green
+// "DECISION: APPROVED" banner, and the client email was handed "Decision:
+// APPROVED", for a decision the system itself was refusing to finalize.
+//
+// On a large claim that is the difference between a second reviewer catching a
+// mis-cited clause and a claimant being told in writing that they are paid.
+function caseDecisionState(c) {
+  c = c || {};
+  var held = !!(c.verificationFlag && c.pendingStatus);
+  var decision = c.lastDecision || '';
+  return {
+    held: held,
+    decision: decision,
+    pending: c.pendingStatus || '',
+    reason: c.verificationFlag || '',
+    // What a reader outside HWA may be shown.
+    display: held ? ('HELD FOR REVIEW — ' + (decision || c.pendingStatus || 'decision') + ' NOT CONFIRMED') : decision,
+    colour: held ? '#b45309' : null,
+    background: held ? '#fef3c7' : null
+  };
+}
+
+// The notice that rides at the top of any document produced while a decision
+// is held, so it cannot be missed by someone skimming for the verdict.
+function heldDecisionNoticeHTML(c) {
+  var st = caseDecisionState(c);
+  if(!st.held) return '';
+  var h = '<div style="border:2px solid #b45309;background:#fffbeb;border-radius:8px;padding:12px 14px;margin:0 0 16px">';
+  h += '<div style="font-weight:800;font-size:13px;color:#b45309;margin-bottom:5px">\u26a0 NOT A FINAL DECISION — HELD FOR SECOND-REVIEWER SIGN-OFF</div>';
+  h += '<div style="font-size:11.5px;color:#78350f;line-height:1.55">';
+  h += 'This case has been held at <b>Reviewing</b>. An automated check could not confirm that the policy clause cited supports the <b>'
+     + _evalEsc(st.pending.toUpperCase() || st.decision.toUpperCase()) + '</b> outcome below, so that outcome has <b>not</b> been finalised.';
+  if(st.reason) h += '<div style="margin-top:6px"><b>Issue:</b> ' + _evalEsc(st.reason) + '</div>';
+  h += '<div style="margin-top:6px">Do not communicate this outcome to the claimant, the insurer or any third party until a second reviewer has confirmed the clause citation and signed off in CaseEval.</div>';
+  h += '</div></div>';
+  return h;
+}
+
 // ── Rendering an evaluation for a document a client or insurer reads ──
 //
 // The evaluation comes back as markdown. Rendered line by line, a markdown
@@ -5735,10 +5778,13 @@ function exportEvalPDF(caseId) {
   if(!c || !c.eval) { toast('No evaluation to export'); return; }
   
   var today = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
-  var verdict = c.lastDecision || 'UNKNOWN';
-  var verdictColor = /^DECLIN|^DENIED/.test(verdict.toUpperCase()) ? '#e8231a' :
-    /^APPROV|^COVERED/.test(verdict.toUpperCase()) ? '#16a34a' :
-    /^PARTIAL/.test(verdict.toUpperCase()) ? '#f59e0b' : '#1a2a72';
+  var _dState = caseDecisionState(c);
+  var verdict = _dState.display || c.lastDecision || 'UNKNOWN';
+  // A held decision is never shown in the green of a settled approval.
+  var verdictColor = _dState.held ? '#b45309'
+    : /^DECLIN|^DENIED/.test(verdict.toUpperCase()) ? '#e8231a'
+    : /^APPROV|^COVERED/.test(verdict.toUpperCase()) ? '#16a34a'
+    : /^PARTIAL/.test(verdict.toUpperCase()) ? '#f59e0b' : '#1a2a72';
 
   // ── Retrieve stored invoices and compute correct claimed total ──
   var invs = [];
@@ -5793,7 +5839,7 @@ function exportEvalPDF(caseId) {
   // Shared with the saved report, so the two always render alike. It also
   // escapes the text, which this path did not: the evaluation is model output
   // and a stray angle bracket used to be inserted into the document as HTML.
-  var evalText = evalBodyHTML(c.eval || '', verdictColor, verdictColor + '15');
+  var evalText = heldDecisionNoticeHTML(c) + evalBodyHTML(c.eval || '', verdictColor, verdictColor + '15');
   
   var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">'
     + '<title>Evaluation — ' + esc(c.caseNum) + '</title>'
@@ -8809,7 +8855,19 @@ function buildPolicyBasisBlock(c) {
   var clause = citedClauseFor(c);
   var pol = (typeof twPolicyWordingFor === 'function') ? twPolicyWordingFor(c) : { wording: '', name: '' };
 
-  var out = '\n=== POLICY BASIS — QUOTE THIS TO THE CLIENT ===\n';
+  var st = caseDecisionState(c);
+  var out = '';
+  if(st.held) {
+    // The hold exists precisely because the basis for the outcome is in doubt,
+    // so the outcome is the one thing this email must not state.
+    out += '\n=== DECISION NOT FINAL — DO NOT STATE AN OUTCOME ===\n';
+    out += 'This case is HELD for second-reviewer sign-off. An automated check could not confirm that the cited policy clause supports the provisional outcome, so it has NOT been finalised.\n';
+    if(st.reason) out += 'Issue found: ' + st.reason + '\n';
+    out += 'You must NOT tell the client the claim is approved, declined, partially approved, or any other outcome, and must NOT quote an amount as agreed or payable. Write only that the claim is under review, say what is being checked in plain words, give a realistic next step, and promise a further update. Do not hint at the likely outcome.\n';
+    out += '=== END — NO OUTCOME MAY BE STATED ===\n';
+    return out;
+  }
+  out += '\n=== POLICY BASIS — QUOTE THIS TO THE CLIENT ===\n';
   if(decision) out += 'Decision: ' + decision + '\n';
 
   if(!pol.wording || pol.wording.trim().length < 50) {
@@ -8908,6 +8966,7 @@ function _commsRules(toneDesc) {
     + '3. Use the client\'s name if known (signature, salutation or case data). Include the claim reference number. '
     + '4. Answer EVERY question or point in the client\'s latest message — none may be skipped. If they asked several things, answer each in its own short paragraph or numbered point. '
     + '5. Base every fact on the CASE DETAILS and EVALUATION provided. Explain decisions with the actual reason and the policy clause/limit cited in the evaluation — never a vague "according to the policy terms". '
+    + '5pre. A DECISION THAT IS NOT FINAL: if the case data says the decision is HELD or NOT FINAL, the outcome is the one thing you must not write. Do not say the claim is approved, declined or partially approved, do not give an amount as agreed or payable, and do not hint at which way it is going. Say the claim is under review, say plainly what is being checked, give a realistic next step and promise a further update. This overrides every other instruction about explaining the decision. '
     + '5a. POLICY BASIS: where a POLICY BASIS block is supplied, the client must be shown the words the decision rests on. Quote the relevant sentence from it VERBATIM, inside quotation marks, and name the section it comes from, so the client can find it in their own policy document. Quote only what genuinely supports the decision, and keep it short — one or two sentences, not the whole passage. '
     + '5b. NEVER invent, reconstruct, paraphrase-as-a-quote, or guess policy wording, a clause number or a section name. If the POLICY BASIS block says no wording is stored, or that no passage matched, explain the decision in plain words, cite NOTHING, and tell the client the exact policy wording will be sent on request. A quotation mark around words the policy does not contain is a serious error. '
     + '6. NEVER invent facts, amounts, dates, deadlines, turnaround times, phone numbers, email addresses, portal links or procedures. Where the email needs one that is not in the case data, write a placeholder in square brackets for the claims handler to fill, e.g. [CONFIRM: payment date] or [CONFIRM: appeal deadline]. '
@@ -17385,9 +17444,12 @@ function saveEvalAsDocument(caseId, evalText, decision) {
   var fileName = 'Evaluation_'+(c.caseNum||caseId)+'_'+safeDec+'_'+today.toISOString().slice(0,10)+'.html';
 
   // Determine verdict color
+  var _dState = caseDecisionState(c);
+  if(_dState.held) decision = _dState.display;
   var dec = (decision||'').toUpperCase();
   var verdictColor = '#1a2a72', verdictBg = '#e8edf3';
-  if(/^APPROV/.test(dec)) { verdictColor='#065f46'; verdictBg='#d1fae5'; }
+  if(_dState.held) { verdictColor='#b45309'; verdictBg='#fffbeb'; }
+  else if(/^APPROV/.test(dec)) { verdictColor='#065f46'; verdictBg='#d1fae5'; }
   else if(/^DECLIN|^DENIED/.test(dec)) { verdictColor='#991b1b'; verdictBg='#fee2e2'; }
   else if(/^PARTIAL/.test(dec)) { verdictColor='#92400e'; verdictBg='#fef3c7'; }
 
@@ -17398,7 +17460,7 @@ function saveEvalAsDocument(caseId, evalText, decision) {
   var nextMatch = evalText.match(/NEXT STEPS\s*:\s*([^\n]{0,200})/i);
 
   // Build formatted eval body
-  var evalBody = evalBodyHTML(evalText, verdictColor, verdictBg);
+  var evalBody = heldDecisionNoticeHTML(c) + evalBodyHTML(evalText, verdictColor, verdictBg);
 
   // Build complete HTML document
   // Everything below comes from case data, documents or the AI — escape it

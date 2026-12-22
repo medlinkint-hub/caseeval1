@@ -17,7 +17,8 @@
     "test:pdf": "node tests/wiring/save-pdf.test.mjs",
     "test:comms": "node tests/comms/policy-basis.test.mjs",
     "test:render": "node tests/comms/eval-render.test.mjs",
-    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw && npm run test:wiring && npm run test:pdf && npm run test:comms && npm run test:render",
+    "test:held": "node tests/comms/held-decision.test.mjs",
+    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw && npm run test:wiring && npm run test:pdf && npm run test:comms && npm run test:render && npm run test:held",
     "test:files": "node tests/files/duplicate-files.test.mjs",
     "test:amounts": "node tests/files/extracted-amounts.test.mjs"
   },
