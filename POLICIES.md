@@ -130,6 +130,27 @@ itself even if its library name is later changed.
 
 After importing, use **Push to Team** to share them.
 
+## Choosing the right version on a case
+
+With one wording per insurer, CaseEval could auto-match a policy from the case's
+insurer name. With every **version** of a wording in the library it cannot: the
+insurer name "Globelink" fits all thirteen Globelink entries equally.
+
+So auto-match now **refuses to guess**. When more than one library policy fits
+the insurer, no wording is applied, the evaluation is **held for review**, and
+the hold lists every candidate it found. It does not pick one.
+
+What that means in practice: for any insurer with more than one wording in the
+library — Globelink, always — **lock the policy on the case** before evaluating.
+Open the case, choose the wording whose issue-date range and territory match the
+Validation Certificate, and the lock takes priority over auto-match. An insurer
+with a single wording in the library still auto-matches exactly as before.
+
+This is deliberate. Citing the wrong issue-date range names the wrong contract,
+and before 29 Nov 2023 it names the wrong insurer as well — which decides the
+complaints route and who a recovery runs against. A held evaluation costs a
+minute; a decision issued against the wrong contract costs more.
+
 ## Size
 
 A full travel wording is about 150,000 characters. `POLICY_WORDING_CHAR_CAP`
