@@ -114,3 +114,9 @@ jobs:
       # trimmed size, so a partial policy looked complete.
       - name: A full policy wording reaches the model
         run: npm run test:policy
+
+      # Most claim evidence is a PDF attached to an email whose body says only
+      # "your receipt is attached". If attachment routing breaks, the receipts
+      # stop reaching the model silently.
+      - name: An attachment inside an email reaches the evaluation
+        run: npm run test:emlattach

@@ -7332,7 +7332,7 @@ async function processExtractQueue() {
         statusSpan.textContent = isEmailNoData ? '📧' : '⚠';
         statusSpan.style.color = '#f59e0b';
         statusSpan.title = isEmailNoData
-          ? 'Email saved — no claim data in body. Upload the PDF attachment separately.'
+          ? 'Email saved — no figures found in the message body. Any attachment inside the email is read in full at evaluation; you do not need to upload it separately.'
           : isNoData
             ? 'Saved ✓ — no data extracted. File will be fully read during evaluation.'
             : 'Saved ✓ — auto-read failed: '+errMsg;
@@ -7353,7 +7353,12 @@ async function processExtractQueue() {
         var hint = document.createElement('span');
         hint.className = 'email-hint';
         hint.style.cssText = 'font-size:9px;color:#92400e;flex-shrink:0;white-space:nowrap';
-        hint.textContent = 'upload PDF separately';
+        // This used to read "upload PDF separately", which was left over from
+        // before readFileForAI walked the MIME tree. Attachments inside an
+        // email are now sent to the model as their own blocks, so that hint
+        // asked for work the app already does - and implied the evidence was
+        // missing when it was not.
+        hint.textContent = 'no figures in body — attachment read at evaluation';
         item.rowDiv.appendChild(hint);
       }
     }
