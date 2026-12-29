@@ -2532,6 +2532,56 @@ function buildInvoiceBreakdown(caseId) {
 // that actually decide claims — and then the status line reported the TRIMMED
 // size, so nothing looked wrong. A policy the model only partly saw must be
 // visible as such, both to the model and to the reviewer.
+// Pick the library policy for a case's insurer, or refuse to pick.
+//
+// The old matcher ran a cascade of increasingly loose tests and took the FIRST
+// hit from each. That was harmless while the library held one wording per
+// insurer. It stopped being harmless once the library held every VERSION of a
+// wording: a case insurer of "Globelink" matches all thirteen Globelink
+// entries, and .find() would hand the model whichever happened to sit first in
+// the array - the wrong issue-date range, and possibly the wrong territory and
+// the wrong insurer, with nothing to show for it in the report.
+//
+// So each tier now collects every candidate. One candidate is a match. More
+// than one is an AMBIGUITY, and an ambiguity is never resolved by guessing:
+// the caller holds the evaluation and asks for the policy to be chosen by hand,
+// which the per-case policy lock already supports.
+function matchPolicyForInsurer(polLib, caseInsurer, isConflict) {
+  var out = { match: null, candidates: [], tier: null };
+  if(!Array.isArray(polLib) || !polLib.length) return out;
+  var conflict = typeof isConflict === 'function' ? isConflict : function(){ return false; };
+  var compatible = polLib.filter(function(p){ return !conflict(p.name, p.wording); });
+  var lib = compatible.length > 0 ? compatible : polLib;
+  var ci = (caseInsurer || '').toLowerCase().trim();
+
+  var tiers = ci ? [
+    ['exact name', function(p){ return (p.name||'').toLowerCase() === ci; }],
+    ['name contains the insurer, or the insurer contains the name', function(p){
+      var pn = (p.name||'').toLowerCase();
+      return pn && (pn.indexOf(ci) !== -1 || ci.indexOf(pn) !== -1);
+    }],
+    ['a word of the insurer appears in the name', function(p){
+      var ciWords = ci.split(/\s+/).filter(function(w){ return w.length >= 4; });
+      var pWords = (p.name||'').toLowerCase().split(/\s+/);
+      return ciWords.some(function(w){ return pWords.some(function(pw){ return pw.indexOf(w) !== -1 || w.indexOf(pw) !== -1; }); });
+    }],
+    ['a word of the name appears in the insurer', function(p){
+      var pWords = (p.name||'').toLowerCase().split(/\s+/).filter(function(w){ return w.length >= 4; });
+      return pWords.some(function(pw){ return ci.indexOf(pw) !== -1; });
+    }]
+  ] : [];
+
+  for(var i = 0; i < tiers.length; i++) {
+    var hits = lib.filter(tiers[i][1]);
+    if(hits.length === 1) { out.match = hits[0]; out.tier = tiers[i][0]; return out; }
+    if(hits.length > 1) { out.candidates = hits; out.tier = tiers[i][0]; return out; }
+  }
+  // Nothing matched by name. One compatible policy in the whole library is
+  // still a safe default; several are not.
+  if(compatible.length === 1) { out.match = compatible[0]; out.tier = 'the only compatible policy in the library'; }
+  return out;
+}
+
 var POLICY_WORDING_CHAR_CAP = 250000;
 
 function capPolicyWording(wording, cap) {
@@ -3045,32 +3095,27 @@ async function runEval(caseId) {
     }
   }
 
+  var _policyAmbiguity = '';
   // ── PRIORITY 3: Auto-match by insurer name from library ──
   // Only runs when neither a manual selection nor an uploaded file exists.
   if(!policyWording && !manualPolicyName && !_uploadedPolicyFile) try {
     var polLib=_cachedPolicyLib;
     if(polLib.length){
-      var ci=_caseInsurer;
-      var match=null;
-      var compatiblePolicies = polLib.filter(function(p){ return !_productConflict(p.name, p.wording); });
-      var searchLib = compatiblePolicies.length > 0 ? compatiblePolicies : polLib;
-      if(ci) match=searchLib.find(function(p){return (p.name||'').toLowerCase()===ci;});
-      if(!match&&ci) match=searchLib.find(function(p){var pn=(p.name||'').toLowerCase();return pn.indexOf(ci)!==-1||ci.indexOf(pn)!==-1;});
-      if(!match&&ci) {
-        var ciWords=ci.split(/\s+/).filter(function(w){return w.length>=4;});
-        match=searchLib.find(function(p){
-          var pWords=(p.name||'').toLowerCase().split(/\s+/);
-          return ciWords.some(function(w){return pWords.some(function(pw){return pw.indexOf(w)!==-1||w.indexOf(pw)!==-1;});});
-        });
+      var _m = matchPolicyForInsurer(polLib, _caseInsurer, _productConflict);
+      if(_m.candidates.length > 1) {
+        // Several wordings fit this insurer - typically different issue-date
+        // ranges or territories of the same product. Guessing would cite the
+        // wrong contract, so pick nothing and let the hold below carry it.
+        _policyAmbiguity = 'the insurer "' + (_caseInsurer || '(not stated)') + '" matches '
+          + _m.candidates.length + ' policies in the library (' + _m.tier + '): '
+          + _m.candidates.map(function(p){ return p.name; }).join(' | ')
+          + '. No wording was applied, because choosing the wrong issue-date range or '
+          + 'territory would cite the wrong contract. Lock the correct policy on this case and re-run.';
+        console.warn('[runEval] PRIORITY 3 — ambiguous, not guessing:', _m.candidates.map(function(p){ return p.name; }));
+      } else if(_m.match && _m.match.wording) {
+        policyWording=_m.match.wording; policySource=_m.match.name; _matchedLibraryPolicy=_m.match;
+        console.log('[runEval] PRIORITY 3 — auto-matched:', _m.match.name, '(' + _m.tier + ')');
       }
-      if(!match&&ci) {
-        match=searchLib.find(function(p){
-          var pWords=(p.name||'').toLowerCase().split(/\s+/).filter(function(w){return w.length>=4;});
-          return pWords.some(function(pw){ return ci.indexOf(pw)!==-1; });
-        });
-      }
-      if(!match&&compatiblePolicies.length===1) match=compatiblePolicies[0];
-      if(match&&match.wording){policyWording=match.wording;policySource=match.name;_matchedLibraryPolicy=match;console.log('[runEval] PRIORITY 3 — auto-matched:', match.name);}
     }
   } catch(e){}
 
@@ -4034,6 +4079,11 @@ async function runEval(caseId) {
         var _incText = 'The evaluation is INCOMPLETE — ' + _incomplete.join('; ') + '. Re-run it before relying on this report.';
         _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _incText) : _incText;
         console.warn('[runEval] Evaluation held as incomplete:', _incomplete);
+      }
+      if(_policyAmbiguity) {
+        var _ambText = 'The policy was NOT identified — ' + _policyAmbiguity;
+        _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _ambText) : _ambText;
+        console.warn('[runEval] Evaluation held — policy ambiguous:', _policyAmbiguity);
       }
       if(_policyTruncatedNote) {
         // The decision rests on a policy the model only partly saw. That is a
@@ -11982,6 +12032,11 @@ function mergeImportedPolicies(existing, incoming, who, nowISO) {
 function getPolicies1() {
   try { return JSON.parse(localStorage.getItem('mp_policies') || '[]'); } catch(e) { return []; }
 }
+// Returns true only when the library actually reached localStorage. Callers that
+// report an outcome to the user MUST check it: a quota failure here is silent to
+// them otherwise, and a full wording library is big enough (over 2 MB for the
+// Globelink and DCare set) to hit the quota on a browser that already holds a
+// lot of cases.
 function savePolicies1(arr) {
   // Always write to localStorage first (instant, synchronous)
   try {
@@ -11989,7 +12044,7 @@ function savePolicies1(arr) {
   } catch(e) {
     console.warn('[savePolicies1] Storage write failed:', e.message);
     toast('Storage full — policy library could not be saved');
-    return;
+    return false;
   }
   // Immediately push to Firebase — no setTimeout delay.
   // A deferred push risks being lost if the user closes the tab before 1 second elapses.
@@ -11998,6 +12053,7 @@ function savePolicies1(arr) {
     pushPoliciesToFirebase();
     console.log('[Policies] Pushed to Firebase immediately');
   }
+  return true;
 }
 
 function buildPolicyLibraryHTML1() {
@@ -12066,7 +12122,14 @@ function importPolicyLibraryFile(fileInput) {
       toast('Nothing imported. ' + (res.skipped.join('; ') || 'The file held no usable policies.'), 9000);
       fileInput.value = ''; return;
     }
-    savePolicies1(res.merged);
+    if(savePolicies1(res.merged) === false) {
+      // savePolicies1 has already said why. Do NOT also report success: the
+      // library is unchanged, and a "pushed to team" after this would send
+      // nothing.
+      toast('⚠ Nothing was imported — the library could not be saved. Delete some policies or cases and try again.', 10000);
+      fileInput.value = '';
+      return;
+    }
     var msg = '✓ Imported ' + res.added.length + ' new, replaced ' + res.replaced.length;
     if(res.skipped.length) msg += ' — skipped ' + res.skipped.length + ' (' + res.skipped.slice(0, 2).join('; ') + ')';
     if(res.oversize.length) msg += ' — ⚠ over the ' + Math.round(POLICY_WORDING_CHAR_CAP / 1000) + 'KB limit and will be cut: ' + res.oversize.join(', ');

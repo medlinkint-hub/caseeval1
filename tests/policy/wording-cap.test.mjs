@@ -180,6 +180,127 @@ check('one bad entry does not lose the good ones',
   imp.mixed.added.length === 1 && imp.mixed.skipped.length === 1 && imp.mixed.merged.length === 1,
   JSON.stringify({ added: imp.mixed.added, skipped: imp.mixed.skipped }));
 
+// ── A failed save must not be reported as a successful import ──────────
+// savePolicies1 catches a localStorage quota failure, toasts "Storage full"
+// and returns. The import used to report "Imported N new" regardless, so the
+// user saw both messages and believed the library had loaded when it had not -
+// and a "Push to Team" after that would have sent nothing. The full wording
+// library is over 2 MB, so hitting the quota is a real case, not a theoretical
+// one.
+const quota = await page.evaluate(async () => {
+  const msgs = [];
+  const realToast = window.toast;
+  window.toast = (m) => { msgs.push(String(m)); };
+  const realSet = Storage.prototype.setItem;
+  const before = JSON.parse(localStorage.getItem('mp_policies') || '[]').length;
+
+  // Make only the policy write fail, exactly as a quota error does.
+  Storage.prototype.setItem = function (k, v) {
+    if (k === 'mp_policies') { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; }
+    return realSet.call(this, k, v);
+  };
+  const saveReturned = savePolicies1([{ id: 'p1', name: 'X', wording: 'body' }]);
+
+  // And drive the real import path, through a real FileReader.
+  const fake = { files: [new Blob([JSON.stringify([{ name: 'Quota test policy', wording: 'wording body' }])], { type: 'application/json' })], value: 'f.json' };
+  importPolicyLibraryFile(fake);
+  await new Promise(r => setTimeout(r, 400));
+
+  Storage.prototype.setItem = realSet;
+  const after = JSON.parse(localStorage.getItem('mp_policies') || '[]').length;
+  const okReturn = savePolicies1(JSON.parse(localStorage.getItem('mp_policies') || '[]'));
+  window.toast = realToast;
+  return { saveReturned, okReturn, msgs, before, after };
+});
+
+check('savePolicies1 reports false when the write does not land',
+  quota.saveReturned === false, JSON.stringify(quota.saveReturned));
+check('savePolicies1 reports true when it does',
+  quota.okReturn === true, JSON.stringify(quota.okReturn));
+check('a failed save is not reported as a successful import',
+  !quota.msgs.some(m => /✓ Imported/.test(m)),
+  JSON.stringify(quota.msgs));
+check('and the user is told plainly that nothing was imported',
+  quota.msgs.some(m => /Nothing was imported/.test(m)),
+  JSON.stringify(quota.msgs));
+check('the library is genuinely unchanged after a failed import',
+  quota.after === quota.before, JSON.stringify({ before: quota.before, after: quota.after }));
+
+// ── An ambiguous policy match must refuse to guess ─────────────────────
+// Loading every VERSION of a wording broke the old auto-matcher's assumption.
+// Its tiers took the FIRST hit with .find(), which was harmless while the
+// library held one wording per insurer. With thirteen Globelink wordings in it,
+// a case insurer of "Globelink" matches all thirteen and .find() would have
+// handed the model whichever sat first in the array - the wrong issue-date
+// range, possibly the wrong territory and the wrong insurer.
+const match = await page.evaluate(() => {
+  const P = (name) => ({ id: name, name, wording: 'wording body for ' + name });
+  const GLOBELINK_13 = [
+    'Globelink EU — issued 03 Dec 2026 onwards (HDI) [V1 01-12-2026]',
+    'Globelink EU — issued 01 Dec 2025 to 02 Dec 2026 (HDI) [V1 01-12-2025]',
+    'Globelink EU — issued 29 Nov 2023 to 11 Mar 2025 (HDI) [V1 29-11-2023]',
+    'Globelink EU — issued 01 Oct 2022 to 19 Mar 2023 (Collinson) [01-10-2022]',
+    'Globelink UK — issued 03 Dec 2026 onwards (HDI) [UK V1 01-12-2026]',
+    'Globelink UK — issued 01 Jun 2022 to 30 Sep 2023 (Astrenska) [UK 01-06-2022]',
+  ].map(P);
+  const DCARE = P('DCare International Medical Insurance 2026 — all plans');
+  const noConflict = () => false;
+  const call = (lib, ins) => {
+    const r = matchPolicyForInsurer(lib, ins, noConflict);
+    return { match: r.match ? r.match.name : null, n: r.candidates.length, tier: r.tier };
+  };
+  return {
+    manyVersions: call(GLOBELINK_13.concat([DCARE]), 'Globelink'),
+    oneVersion:   call([P('Globelink'), DCARE], 'Globelink'),
+    exact:        call(GLOBELINK_13.concat([DCARE]), GLOBELINK_13[2].name),
+    distinct:     call(GLOBELINK_13.concat([DCARE]), 'DCare'),
+    underwriter:  call(GLOBELINK_13.concat([DCARE]), 'HDI Global Specialty SE'),
+    emptyLib:     call([], 'Globelink'),
+    noInsurerOne: call([DCARE], ''),
+    noInsurerMany:call(GLOBELINK_13, ''),
+    unknown:      call(GLOBELINK_13, 'Zurich Insurance plc'),
+  };
+});
+
+check('thirteen versions of one wording are NOT silently picked between',
+  match.manyVersions.match === null && match.manyVersions.n === 6,
+  JSON.stringify(match.manyVersions));
+check('a single matching wording still auto-matches as before',
+  match.oneVersion.match === 'Globelink', JSON.stringify(match.oneVersion));
+check('an exact name wins outright even when looser tiers would match many',
+  match.exact.match === 'Globelink EU — issued 29 Nov 2023 to 11 Mar 2025 (HDI) [V1 29-11-2023]' && match.exact.n === 0,
+  JSON.stringify(match.exact));
+check('a distinct insurer still resolves to its own policy',
+  match.distinct.match && /DCare/.test(match.distinct.match) && match.distinct.n === 0,
+  JSON.stringify(match.distinct));
+// The underwriter's own name ("HDI Global Specialty SE") appears in no policy
+// NAME, so no tier matches it and nothing is applied. Safe: the evaluation runs
+// in policy-absent mode rather than against a guessed contract. ("globelink"
+// contains "globe", not "global", so the loose tiers do not fire here.)
+check('an underwriter name that matches no policy name is not guessed at',
+  match.underwriter.match === null && match.underwriter.n === 0, JSON.stringify(match.underwriter));
+check('an empty library matches nothing', match.emptyLib.match === null && match.emptyLib.n === 0,
+  JSON.stringify(match.emptyLib));
+check('with no insurer named, a single-policy library is still used',
+  match.noInsurerOne.match !== null, JSON.stringify(match.noInsurerOne));
+check('with no insurer named and many policies, nothing is guessed',
+  match.noInsurerMany.match === null && match.noInsurerMany.n === 0, JSON.stringify(match.noInsurerMany));
+check('an insurer with no policy in the library matches nothing',
+  match.unknown.match === null, JSON.stringify(match.unknown));
+
+// And the ambiguity must hold the evaluation through the same gate.
+const ambHeld = await page.evaluate(() => {
+  CASES = [{ id: 'amb', caseNum: 'MAP-AMB', patient: 'P', lastDecision: 'APPROVED',
+    status: 'reviewing', pendingStatus: 'approved',
+    verificationFlag: 'The policy was NOT identified — the insurer "Globelink" matches 13 policies in the library.',
+    eval: 'DECISION: APPROVED' }];
+  return { state: caseDecisionState(getC('amb')), email: buildPolicyBasisBlock(getC('amb')) };
+});
+check('an unidentified policy holds the decision for review',
+  ambHeld.state.held === true && /HELD FOR REVIEW/.test(ambHeld.state.display), JSON.stringify(ambHeld.state));
+check('and that outcome cannot be stated to the claimant',
+  /DECISION NOT FINAL/.test(ambHeld.email), ambHeld.email.slice(0, 140));
+
 check('no page errors were raised', errors.length === 0, errors.join(' | '));
 await browser.close();
 console.log(failures === 0
