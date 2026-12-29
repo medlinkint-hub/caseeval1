@@ -120,3 +120,9 @@ jobs:
       # stop reaching the model silently.
       - name: An attachment inside an email reaches the evaluation
         run: npm run test:emlattach
+
+      # The wording that governs a claim is the one in force when the policy
+      # was ISSUED. Citing the wrong issue-date range names the wrong contract,
+      # and before 29 Nov 2023 the wrong insurer.
+      - name: A claim is checked against the wording in force when issued
+        run: npm run test:issuedate

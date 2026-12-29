@@ -146,6 +146,31 @@ Open the case, choose the wording whose issue-date range and territory match the
 Validation Certificate, and the lock takes priority over auto-match. An insurer
 with a single wording in the library still auto-matches exactly as before.
 
+### The issue date is now checked for you
+
+Each imported wording carries its range in its header, and the case carries a
+**Policy Issued** date (next to Policy Start — the date on the Validation
+Certificate, *not* the date cover begins). When both are present the two are
+compared before the evaluation runs:
+
+- **Issue date inside the range** — the version is confirmed in the prompt.
+- **Issue date outside it** — the evaluation is **held for review**, the model
+  is told not to settle against that wording, and the report says which range
+  is needed instead.
+- **No issue date recorded** — nothing is assumed. The model is given the
+  wording's range and told to read the issue date off the Validation
+  Certificate itself, and to report a mismatch if it finds one.
+- **Wording with no dated header** — no check at all. Most hand-added wordings
+  are in that position, and inventing a range for them would be worse than
+  having none.
+
+The **cover start date is not** treated as the issue date. A policy bought on
+20 November for a December trip was issued under the previous wording, and
+before 29 Nov 2023 that means a different insurer. Cover start settles exactly
+one case on its own: a policy cannot be issued after its cover has begun, so a
+wording whose range opens *after* cover started cannot be that policy's. Every
+other combination reads as unknown rather than as a pass.
+
 This is deliberate. Citing the wrong issue-date range names the wrong contract,
 and before 29 Nov 2023 it names the wrong insurer as well — which decides the
 complaints route and who a recovery runs against. A held evaluation costs a

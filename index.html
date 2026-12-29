@@ -2532,6 +2532,65 @@ function buildInvoiceBreakdown(caseId) {
 // that actually decide claims — and then the status line reported the TRIMMED
 // size, so nothing looked wrong. A policy the model only partly saw must be
 // visible as such, both to the model and to the reviewer.
+// Which policies a wording covers, read from the version-control header the
+// library import writes:
+//
+//   Applies to POLICIES ISSUED: 2023-11-29 to 2025-03-11
+//   Applies to POLICIES ISSUED: 2026-12-03 to current
+//
+// A wording without that header declares no range, and nothing is checked
+// against it - most hand-added wordings are in that position, and inventing a
+// range for them would be worse than having none.
+function policyEffectiveRange(wording) {
+  var m = /Applies to POLICIES ISSUED:\s*(\d{4}-\d{2}-\d{2})\s*to\s*(\d{4}-\d{2}-\d{2}|current)/i
+    .exec(String(wording || ''));
+  if(!m) return null;
+  var to = /^current$/i.test(m[2]) ? null : m[2];
+  if(to && to < m[1]) return null;           // a reversed range is not a range
+  return { from: m[1], to: to, raw: m[1] + ' to ' + (to || 'current') };
+}
+
+// Is this wording the one that governs this policy?
+//
+// The range is keyed to the date the policy was ISSUED, which is not the date
+// its cover starts: a policy bought on 20 Nov for a trip in December was
+// issued under the previous wording, and before 29 Nov 2023 that means a
+// different insurer as well. So the cover start is NOT treated as the issue
+// date. It still settles one case on its own: a policy cannot be issued after
+// its cover has begun, so a wording whose range opens after cover started
+// cannot be this policy's.
+function checkPolicyIssueDate(wording, issueDate, coverStart) {
+  var r = policyEffectiveRange(wording);
+  if(!r) return { status: 'no-range', message: '', range: null };
+  var iso = function(d) {
+    d = String(d || '').trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+  };
+  var issued = iso(issueDate), start = iso(coverStart);
+
+  if(issued) {
+    var inside = issued >= r.from && (r.to === null || issued <= r.to);
+    if(inside) return { status: 'ok', range: r,
+      message: 'the policy was issued on ' + issued + ', inside this wording\'s range (' + r.raw + ')' };
+    return { status: 'mismatch', range: r,
+      message: 'the policy was ISSUED on ' + issued + ', which is OUTSIDE this wording\'s range ('
+        + r.raw + '). ' + (issued < r.from
+          ? 'This wording is NEWER than the policy.'
+          : 'This wording is OLDER than the policy.')
+        + ' A different issue-date range is a different contract, and before 29 Nov 2023 a different insurer.' };
+  }
+  if(start && r.from > start) {
+    return { status: 'mismatch', range: r,
+      message: 'cover starts on ' + start + ', and this wording applies only to policies issued from '
+        + r.from + '. A policy cannot be issued after its cover has begun, so this wording is NEWER '
+        + 'than the policy whatever its exact issue date.' };
+  }
+  return { status: 'unknown', range: r,
+    message: 'no policy issue date is recorded on this case, so the wording could not be confirmed as the '
+      + 'right one. This wording applies to policies issued ' + r.raw
+      + (start ? '; cover starts ' + start + ', which does not by itself place the policy inside or outside that range' : '') };
+}
+
 // Pick the library policy for a case's insurer, or refuse to pick.
 //
 // The old matcher ran a cascade of increasingly loose tests and took the FIRST
@@ -3096,6 +3155,8 @@ async function runEval(caseId) {
   }
 
   var _policyAmbiguity = '';
+  var _policyDateMismatch = '';
+  var _policyVersionNote = '';
   // ── PRIORITY 3: Auto-match by insurer name from library ──
   // Only runs when neither a manual selection nor an uploaded file exists.
   if(!policyWording && !manualPolicyName && !_uploadedPolicyFile) try {
@@ -3161,6 +3222,28 @@ async function runEval(caseId) {
     var _capped = capPolicyWording(policyWording, POLICY_CHAR_CAP);
     var pw = _capped.text, _pwFull = _capped.full;
     _policyTruncatedNote = _capped.note;
+
+    // Is this wording the version that governs this policy? The range comes
+    // from the wording's own header; the issue date from the case. Where the
+    // case has no issue date the model is given the range and asked to read
+    // the date off the Validation Certificate itself, rather than the check
+    // silently passing.
+    var _dateCheck = checkPolicyIssueDate(policyWording, c.policyIssueDate, c.policyStart);
+    if(_dateCheck.status === 'mismatch') {
+      _policyDateMismatch = _dateCheck.message;
+      _policyVersionNote = '\n\nWRONG POLICY VERSION — STOP AND SAY SO: ' + _dateCheck.message
+        + ' Do NOT settle this claim against the wording above. Report the mismatch, state which issue-date '
+        + 'range is needed, and list it under PENDING INFORMATION.';
+      console.warn('[runEval] Policy version mismatch:', _dateCheck.message);
+    } else if(_dateCheck.status === 'unknown') {
+      _policyVersionNote = '\n\nCHECK THE POLICY VERSION: this wording applies only to policies ISSUED '
+        + _dateCheck.range.raw + ', and no issue date is recorded on the case. Read the issue date off the '
+        + 'Validation Certificate or Certificate of Insurance in the documents. If it falls outside that '
+        + 'range, this is the WRONG version of the wording: say so, do not settle against it, and list it '
+        + 'under PENDING INFORMATION. If the documents do not show an issue date, say that too.';
+    } else if(_dateCheck.status === 'ok') {
+      _policyVersionNote = '\n\nPolicy version confirmed: ' + _dateCheck.message + '.';
+    }
     // Detect if a full policy PDF is also attached as a case file — it may be more complete than the library version
     var _policyKeywordsRx = /policy|wording|insurance|terms|conditions|certificate|coverage|benefits/i;
     var _hasUploadedPolicyFile = !!_uploadedPolicyFile || FILES.some(function(f){ return f.data && (_policyKeywordsRx.test(f.name||'') || f.ext==='pdf'); });
@@ -3173,7 +3256,7 @@ async function runEval(caseId) {
     } else {
       _policyImportant = 'IMPORTANT: Quote specific clauses in your decision. Do not reference any other insurance product not mentioned in this policy.';
     }
-    sys='=== POLICY: '+policySource+' ==='+nl+pw+nl+'=== END POLICY ==='+nl+nl+_policyImportant+nl+nl+sys;setEvSt('run','📋 '+policySource+' policy loaded ('+Math.round(_pwFull/1000)+'KB'+(_policyTruncatedNote?' — ⚠ only first '+Math.round(POLICY_CHAR_CAP/1000)+'KB sent':'')+')'+(_hasUploadedPolicyFile?' + full PDF attached':'') +' — evaluating...');
+    sys='=== POLICY: '+policySource+' ==='+nl+pw+nl+'=== END POLICY ==='+nl+nl+_policyImportant+_policyVersionNote+nl+nl+sys;setEvSt('run','📋 '+policySource+' policy loaded ('+Math.round(_pwFull/1000)+'KB'+(_policyTruncatedNote?' — ⚠ only first '+Math.round(POLICY_CHAR_CAP/1000)+'KB sent':'')+')'+(_hasUploadedPolicyFile?' + full PDF attached':'') +' — evaluating...');
     console.log('[runEval] Policy matched:', policySource, pw.length, 'chars', _uploadedPolicyFile ? '(from uploaded file — exclusive mode)' : (_hasUploadedPolicyFile ? '(+ uploaded policy file)' : ''));
   } else if(inlinePolicyDetected || (_uploadedPolicyFile && !policyWording)) {
     // Inline policy file present — Claude will read it from msgContent attachments
@@ -3256,6 +3339,7 @@ async function runEval(caseId) {
     +(liveVals.countryOfResidence||c.countryOfResidence?'COUNTRY OF RESIDENCE: '+(liveVals.countryOfResidence||c.countryOfResidence||'')+nl:'')+'INSURER: '+insurer+nl
     +(liveVals.policyNumber||c.policyNumber?'POLICY NUMBER: '+(liveVals.policyNumber||c.policyNumber)+' (manually entered)'+nl:'')
     +((liveVals.policyStart||c.policyStart)&&(liveVals.policyEnd||c.policyEnd)?'POLICY PERIOD: '+(liveVals.policyStart||c.policyStart)+' to '+(liveVals.policyEnd||c.policyEnd)+' (manually entered)'+nl:'')
+    +(liveVals.policyIssueDate||c.policyIssueDate?'POLICY ISSUED ON: '+(liveVals.policyIssueDate||c.policyIssueDate)+' (manually entered)'+nl:'')
     +(liveVals.deductible||c.deductible?'DEDUCTIBLE: EUR '+(liveVals.deductible||c.deductible)+nl:'')
     +(liveVals.copayment||c.copayment?'CO-PAYMENT: '+(liveVals.copayment||c.copayment)+'%'+nl:'')
     +(liveVals.diagnosis||c.diagnosis?'PRIMARY DIAGNOSIS: '+(liveVals.diagnosis||c.diagnosis)+nl:'')+'AMOUNT CLAIMED: '+(typeof buildAmountString==='function'?buildAmountString(c):(claimed&&c.currency&&c.currency!=='EUR'?c.currency+' '+claimed+' (≈ EUR '+toEUR(parseFloat(claimed||0),c.currency).toFixed(2)+')':('EUR '+(claimed||'Not provided'))))+nl+(_filesForCaseId===caseId&&FILES.length?'NOTE: Medical documents are attached to this message. If those documents show amounts in a currency different from what is stated above (e.g. invoices in THB, USD, etc.), use the currency and amounts as shown in the actual documents — the field value may reflect a manual entry error.\n':'')+nl+'DESCRIPTION:'+nl+desc+nl+nl+(function(){var inv=buildInvoiceBreakdown(caseId);return inv?inv+nl:'';})()+(function(){var dib=(typeof buildDocIntegrityBlock==='function')?buildDocIntegrityBlock(caseId):'';return dib?dib+nl:'';})()+(function(){var tw=(typeof buildTWBlock==='function')?buildTWBlock(caseId):'';return tw?tw+nl:'';})()+'ICD CODES: '+(c.icdCodes&&c.icdCodes.length?c.icdCodes.join(', '):'not specified')+nl+'PA NUMBER: '+(liveVals.paNumber||c.paNumber||'none')+' STATUS: '+(liveVals.paStatus||c.paStatus||'not set')+nl+'PA PROCEDURE: '+(c.paProcedure||'not specified')+nl+'PA TREATING DOCTOR: '+(c.paTreatingDoctor||'not specified')+nl+'PA HOSPITAL: '+(c.paHospital||'not specified')+nl+'PA EST. COST: EUR '+(c.paEstCost||'not stated')+nl+(c.preexisting_conditions||c.preexistingConditions?'PRE-EXISTING (from documents): '+(c.preexisting_conditions||c.preexistingConditions||'')+nl:'')+(c.preexistingConditions?'PRE-EXISTING CONDITIONS: '+c.preexistingConditions+nl:'')+(parseFloat(c.reserve||0)>0?'CASE RESERVE: EUR '+c.reserve+nl:'')+nl+(function(){ var lang=localStorage.getItem('mp_eval_lang')||'auto'; if(lang==='el') return 'INSTRUCTION: Write the ENTIRE evaluation in GREEK (Ελληνικά).\n'; if(lang==='en') return 'INSTRUCTION: Write the ENTIRE evaluation in ENGLISH.\n'; return 'INSTRUCTION: Write in ENGLISH by default. Only write in Greek if the policy wording above is in Greek.\n'; })()+'EVALUATION INSTRUCTIONS:\n'
@@ -4084,6 +4168,11 @@ async function runEval(caseId) {
         var _ambText = 'The policy was NOT identified — ' + _policyAmbiguity;
         _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _ambText) : _ambText;
         console.warn('[runEval] Evaluation held — policy ambiguous:', _policyAmbiguity);
+      }
+      if(_policyDateMismatch) {
+        var _verText = 'The WRONG VERSION of the policy wording may have been applied — ' + _policyDateMismatch;
+        _verificationFlag = _verificationFlag ? (_verificationFlag + ' ALSO: ' + _verText) : _verText;
+        console.warn('[runEval] Evaluation held — policy version mismatch:', _policyDateMismatch);
       }
       if(_policyTruncatedNote) {
         // The decision rests on a policy the model only partly saw. That is a
@@ -6323,9 +6412,10 @@ function renderCD(c) {
   html += '<div><label style="font-size:11px;font-weight:600;color:var(--tx3);display:block;margin-bottom:3px">Admission Type</label><select id="f_adm_type" style="width:100%;padding:7px 8px;border:1px solid '+(_admType?'\'#059669\'':'var(--bor)')+';border-radius:6px;font-size:12px;font-weight:'+(_admType?'700':'400')+';background:'+(_admType?'\'#f0fdf4\'':'#fff')+'"><option value="">— Select —</option><option value="outpatient"'+((_admType==='outpatient')?' selected':'')+'>🏥 Outpatient</option><option value="inpatient"'+((_admType==='inpatient')?' selected':'')+'>🛏 Inpatient</option><option value="emergency"'+((_admType==='emergency')?' selected':'')+'>🚨 Emergency</option><option value="daycase"'+((_admType==='daycase')?' selected':'')+'>⏱ Day-case</option><option value="teleconsult"'+((_admType==='teleconsult')?' selected':'')+'>💻 Teleconsult</option></select></div>';
   html += '<div><label style="font-size:11px;font-weight:600;color:var(--tx3);display:block;margin-bottom:3px">Area of Coverage</label><select id="f_cov_area" style="width:100%;padding:7px 8px;border:1px solid var(--bor);border-radius:6px;font-size:12px"><option value="">— Select area —</option><option value="worldwide"'+((_covArea==='worldwide')?' selected':'')+'>🌍 Worldwide</option><option value="worldwide_ex_usa"'+((_covArea==='worldwide_ex_usa')?' selected':'')+'>🌍 Worldwide excl. USA</option><option value="europe"'+((_covArea==='europe')?' selected':'')+'>🇪🇺 Europe only</option><option value="europe_usa"'+((_covArea==='europe_usa')?' selected':'')+'>🌐 Europe+USA</option><option value="local"'+((_covArea==='local')?' selected':'')+'>🏠 Local</option></select></div>';
   html += '</div>';
-  html += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:8px">';
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px">';
   html += '<div><label style="font-size:11px;font-weight:600;color:var(--tx3);display:block;margin-bottom:3px">Admission Date</label><input type="date" id="f_adm_date" value="'+esc(c.admissionDate||'')+'" style="width:100%;padding:7px 8px;border:1px solid var(--bor);border-radius:6px;font-size:12px;box-sizing:border-box"></div>';
   html += '<div><label style="font-size:11px;font-weight:600;color:var(--tx3);display:block;margin-bottom:3px">Discharge Date</label><input type="date" id="f_dis_date" value="'+esc(c.dischargeDate||'')+'" style="width:100%;padding:7px 8px;border:1px solid var(--bor);border-radius:6px;font-size:12px;box-sizing:border-box"></div>';
+  html += '<div><label style="font-size:11px;font-weight:600;color:var(--tx3);display:block;margin-bottom:3px" title="The date the policy was ISSUED, from the Validation Certificate — not the date cover starts. It decides which version of the wording applies.">Policy Issued</label><input type="date" id="f_pol_issue" value="'+esc(c.policyIssueDate||'')+'" style="width:100%;padding:7px 8px;border:1px solid var(--bor);border-radius:6px;font-size:12px;box-sizing:border-box"></div>';
   html += '<div><label style="font-size:11px;font-weight:600;color:var(--tx3);display:block;margin-bottom:3px">Policy Start</label><input type="date" id="f_pol_start" value="'+esc(c.policyStart||'')+'" style="width:100%;padding:7px 8px;border:1px solid var(--bor);border-radius:6px;font-size:12px;box-sizing:border-box"></div>';
   html += '<div><label style="font-size:11px;font-weight:600;color:var(--tx3);display:block;margin-bottom:3px">Policy End</label><input type="date" id="f_pol_end" value="'+esc(c.policyEnd||'')+'" style="width:100%;padding:7px 8px;border:1px solid var(--bor);border-radius:6px;font-size:12px;box-sizing:border-box"></div>';
   html += '</div>';
@@ -6931,6 +7021,7 @@ function renderCD(c) {
     'f_cov_area':       'coverageArea',
     'f_adm_date':       'admissionDate',
     'f_dis_date':       'dischargeDate',
+    'f_pol_issue':      'policyIssueDate',
     'f_pol_start':      'policyStart',
     'f_pol_end':        'policyEnd',
     'f_polnum':         'policyNumber',

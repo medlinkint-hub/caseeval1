@@ -19,11 +19,12 @@
     "test:render": "node tests/comms/eval-render.test.mjs",
     "test:held": "node tests/comms/held-decision.test.mjs",
     "test:incomplete": "node tests/comms/incomplete-eval.test.mjs",
-    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw && npm run test:wiring && npm run test:pdf && npm run test:comms && npm run test:render && npm run test:held && npm run test:incomplete && npm run test:policy && npm run test:emlattach",
+    "test:browser": "npm run test:auth && npm run test:fraud && npm run test:files && npm run test:amounts && npm run test:tw && npm run test:wiring && npm run test:pdf && npm run test:comms && npm run test:render && npm run test:held && npm run test:incomplete && npm run test:policy && npm run test:emlattach && npm run test:issuedate",
     "test:files": "node tests/files/duplicate-files.test.mjs",
     "test:amounts": "node tests/files/extracted-amounts.test.mjs",
     "test:policy": "node tests/policy/wording-cap.test.mjs",
-    "test:emlattach": "node tests/files/email-attachments.test.mjs"
+    "test:emlattach": "node tests/files/email-attachments.test.mjs",
+    "test:issuedate": "node tests/policy/issue-date.test.mjs"
   },
   "engines": {
     "node": ">=18"
