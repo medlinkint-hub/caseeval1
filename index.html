@@ -5894,12 +5894,18 @@ function _evalTableHTML(headCells, aligns, bodyRows) {
     if(/^[\d.,]+\s*(?:months?|mo|years?|yrs?|days?)$/i.test(t)) return 'right';
     return 'left';
   };
-  var h = '<table style="width:100%;border-collapse:collapse;margin:10px 0;font-size:11px;page-break-inside:auto">';
+  // Section 9 specifies tables of up to twelve columns. A table that cannot
+  // shrink below its content makes the whole report wider than the page, and
+  // the body text beside it is then clipped at the window edge rather than
+  // wrapping - so the table is wrapped in a scroller on screen, and its
+  // headers are allowed to wrap rather than being held on one line.
+  var h = '<div class="eval-table-wrap" style="max-width:100%;overflow-x:auto;margin:10px 0">'
+    + '<table style="width:100%;border-collapse:collapse;font-size:11px;page-break-inside:auto">';
   if(headCells.length) {
     h += '<thead><tr>';
     headCells.forEach(function(c, i) {
       h += '<th style="text-align:' + (aligns[i] || 'left') + ';padding:6px 8px;background:#eef2f7;border:1px solid #cbd5e1;'
-         + 'font-weight:700;color:#1a2a72;white-space:nowrap">' + _evalInline(c) + '</th>';
+         + 'font-weight:700;color:#1a2a72;overflow-wrap:break-word">' + _evalInline(c) + '</th>';
     });
     h += '</tr></thead>';
   }
@@ -5917,7 +5923,7 @@ function _evalTableHTML(headCells, aligns, bodyRows) {
       // A figure or a short age must not be broken across two lines
       // ("EUR 69.00" split over "EUR" and "69.00" reads badly in a PDF).
       var keepTogether = al === 'right' && txt.length <= 18;
-      h += '<td style="padding:5px 8px;border:1px solid #e2e8f0;vertical-align:top;text-align:' + al + ';'
+      h += '<td style="padding:5px 8px;border:1px solid #e2e8f0;vertical-align:top;overflow-wrap:break-word;text-align:' + al + ';'
          + (keepTogether ? 'white-space:nowrap;' : '')
          + (isTotal ? 'border-top:2px solid #1a2a72;' : '')
          + (isNil && i === cells.length - 1 ? 'color:#b45309;' : '')
@@ -5927,7 +5933,7 @@ function _evalTableHTML(headCells, aligns, bodyRows) {
     });
     h += '</tr>';
   });
-  h += '</tbody></table>';
+  h += '</tbody></table></div>';
   return h;
 }
 function evalBodyHTML(evalText, verdictColor, verdictBg) {
@@ -6066,7 +6072,10 @@ function exportEvalPDF(caseId) {
     + '.verdict-box{padding:12px 16px;border-radius:8px;border:2px solid '+verdictColor+';background:'+verdictColor+'15;margin:16px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}'
     + '.verdict-label{font-size:18px;font-weight:800;color:'+verdictColor+';flex:1}'
     + '.eval-body{font-size:11.5px;line-height:1.7}'
-    + '.footer{border-top:1px solid #e5e7eb;padding-top:12px;margin-top:20px;font-size:10px;color:#64748b;display:flex;justify-content:space-between}'
+    + '.eval-body{overflow-wrap:break-word}'
+    + '.eval-table-wrap{max-width:100%;overflow-x:auto}'
+    + '@media print{.eval-table-wrap{overflow:visible!important}.eval-table-wrap table{font-size:9px}.eval-table-wrap th,.eval-table-wrap td{padding:3px 4px}}'
+        + '.footer{border-top:1px solid #e5e7eb;padding-top:12px;margin-top:20px;font-size:10px;color:#64748b;display:flex;justify-content:space-between}'
     + '@media print{body{padding:10px}.no-print{display:none}@page{margin:15mm}}'
     + '</style></head><body>'
     + '<div class="header">'
@@ -7323,7 +7332,7 @@ async function processExtractQueue() {
         statusSpan.textContent = isEmailNoData ? '📧' : '⚠';
         statusSpan.style.color = '#f59e0b';
         statusSpan.title = isEmailNoData
-          ? 'Email saved — no claim data in body. Upload the PDF attachment separately.'
+          ? 'Email saved — no figures found in the message body. Any attachment inside the email is read in full at evaluation; you do not need to upload it separately.'
           : isNoData
             ? 'Saved ✓ — no data extracted. File will be fully read during evaluation.'
             : 'Saved ✓ — auto-read failed: '+errMsg;
@@ -7344,7 +7353,12 @@ async function processExtractQueue() {
         var hint = document.createElement('span');
         hint.className = 'email-hint';
         hint.style.cssText = 'font-size:9px;color:#92400e;flex-shrink:0;white-space:nowrap';
-        hint.textContent = 'upload PDF separately';
+        // This used to read "upload PDF separately", which was left over from
+        // before readFileForAI walked the MIME tree. Attachments inside an
+        // email are now sent to the model as their own blocks, so that hint
+        // asked for work the app already does - and implied the evidence was
+        // missing when it was not.
+        hint.textContent = 'no figures in body — attachment read at evaluation';
         item.rowDiv.appendChild(hint);
       }
     }
@@ -17777,7 +17791,10 @@ function saveEvalAsDocument(caseId, evalText, decision) {
     + '.key-facts .kf-label{color:#64748b;font-weight:600}'
     + '.key-facts .kf-val{color:#1a2a72;font-weight:700}'
     + '.eval-body{font-size:11.5px;line-height:1.75;margin-top:16px}'
-    + '.footer{border-top:1px solid #e5e7eb;padding-top:10px;margin-top:20px;font-size:10px;color:#64748b;display:flex;justify-content:space-between}'
+    + '.eval-body{overflow-wrap:break-word}'
+    + '.eval-table-wrap{max-width:100%;overflow-x:auto}'
+    + '@media print{.eval-table-wrap{overflow:visible!important}.eval-table-wrap table{font-size:9px}.eval-table-wrap th,.eval-table-wrap td{padding:3px 4px}}'
+        + '.footer{border-top:1px solid #e5e7eb;padding-top:10px;margin-top:20px;font-size:10px;color:#64748b;display:flex;justify-content:space-between}'
     + '.no-print{display:flex;gap:8px;margin-bottom:16px;padding:10px 0}'
     + '.btn-print{padding:8px 16px;background:#1a2a72;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer}'
     + '.btn-copy{padding:8px 16px;background:#fff;color:#1a2a72;border:1px solid #1a2a72;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer}'

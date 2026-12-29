@@ -195,6 +195,57 @@ check('the saved report renders the table as a table',
 check('the PDF renders the table as a table',
   /<table/.test(both.pdfHtml) && !/\|---\|/.test(both.pdfHtml), 'PDF still shows pipes');
 
+// ── A wide table must not push the body text off the page ──────────────
+// Section 9 specifies tables of up to twelve columns. The headers used to
+// carry white-space:nowrap, which gives such a table a minimum width it can
+// never shrink below: the whole report then grew wider than the window and the
+// paragraphs beside it were CLIPPED mid-word at the right edge rather than
+// wrapping. Reported from a real case (MAP-1741) and reproduced at 1024px,
+// where the report overflowed by 50px.
+const WIDE = [
+  '| No. | Invoice | Date of service | Charge description (as written) | Qty | Unit price | Line total | Category | Benchmark LOW-HIGH | Assessment | Eligible amount | Reason |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|',
+  '| 1 | INV-2026-0098 | 24 November 2026 | Cruise cancellation charge (100% non-refundable per the cruise line terms) | 1 | GBP 8,658.00 | GBP 8,658.00 | Cancellation | no benchmark | REASONABLE | EUR 10,130.86 | Matched pair of Booking and Cancellation invoices from the same supplier showing 100 per cent non-refundability |',
+].join('\n');
+const PARA = 'No benchmarking against Section III R&C tables is applicable here, because this is not a medical treatment invoice subject to R&C scrutiny — it is a straightforward cancellation charge, evidenced by a matched pair of Booking/Cancellation invoices from the same supplier.';
+
+const wideHtml = await page.evaluate(([w, p]) =>
+  evalBodyHTML([p, w, p].join('\n\n'), '#1a2a72', '#1a2a7215'), [WIDE, PARA]);
+
+check('a wide table is wrapped in a scroller so it cannot widen the page',
+  /eval-table-wrap/.test(wideHtml) && /overflow-x:auto/.test(wideHtml),
+  wideHtml.slice(0, 200));
+check('table headers are allowed to wrap, so the table can shrink',
+  !/<th[^>]*white-space:nowrap/.test(wideHtml),
+  (wideHtml.match(/<th[^>]*>/) || [''])[0]);
+
+// Measure the real thing at the widths that used to break.
+const CSS = 'body{font-family:Arial,sans-serif;font-size:12px;margin:0;padding:20px}'
+  + '.eval-body{font-size:11.5px;line-height:1.7;overflow-wrap:break-word}'
+  + '.eval-table-wrap{max-width:100%;overflow-x:auto}';
+const widths = [1366, 1024, 900, 760];
+const measured = [];
+for (const w of widths) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: 800 } });
+  const p2 = await ctx.newPage();
+  await p2.setContent('<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + CSS
+    + '</style></head><body><div class="eval-body">' + wideHtml + '</div></body></html>', { waitUntil: 'load' });
+  // The page being wider than the window IS the clipping: the paragraphs are
+  // block-level, so they stretch to the body's width and the text past the
+  // window edge is simply not shown. Measuring the page is therefore the
+  // meaningful test; measuring each paragraph's right edge is not, because it
+  // never exceeds the body and so can never fail.
+  measured.push(await p2.evaluate((w) => {
+    const de = document.documentElement;
+    return { w, over: de.scrollWidth - de.clientWidth };
+  }, w));
+  await ctx.close();
+}
+measured.forEach(m => {
+  check('at ' + m.w + 'px the report does not overflow the page, so no text is cut off',
+    m.over === 0, JSON.stringify(m));
+});
+
 check('no page errors were raised', errors.length === 0, errors.join(' | '));
 await browser.close();
 console.log(failures === 0
